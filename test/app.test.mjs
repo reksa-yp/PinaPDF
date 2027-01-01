@@ -19,6 +19,7 @@ const data = '--user-data-dir=' + at('profil'); flags.push(data);
 const app = await _electron.launch({ executablePath: electron, args: ['.', ...flags, at('dok.pdf')] });
 try {
   const page = await app.firstWindow(), errors = [];
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(...(process.env.SIZE || '1008x681').split('x').map(Number)));
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.waitForFunction(() => document.querySelectorAll('.page canvas').length > 0);
@@ -60,6 +61,7 @@ try {
   assert.equal(await page.innerText('#pn'), '/ 4'); await page.keyboard.press('Control+z'); assert.equal(await page.innerText('#pn'), '/ 3');
   await page.fill('#selIn', '9'); await page.press('#selIn', 'Enter'); await saved('Isi antara');
   await page.fill('#selIn', '1, 3'); await page.press('#selIn', 'Enter'); assert.equal(await page.innerText('#selN'), '2 dipilih');
+  await page.addStyleTag({ content: '.th div{zoom:.4}' }); // kedua thumbnail harus terlihat di layar kecil server uji
   await page.locator('.th').nth(1).click(); await page.locator('.th').nth(1).dragTo(page.locator('.th').nth(0), { targetPosition: { x: 40, y: 4 } }); // halaman 2 ke depan
   await page.keyboard.press('Control+s'); await saved('dok.pdf tersimpan'); assert.deepEqual(await text('dok.pdf'), ['Halaman 2', 'Halaman 1', 'Halaman 3']);
   await page.locator('.th').nth(0).click(); await page.click('#selRotR'); await page.click('#selDel'); assert.equal(await page.innerText('#pn'), '/ 2');
