@@ -1,0 +1,60 @@
+{
+  "name": "pinapdf",
+  "productName": "PinaPDF",
+  "version": "0.1.0",
+  "description": "Pembaca PDF dan penggabung file menjadi satu PDF untuk Windows",
+  "author": "reksa-yp",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "start": "npm run vendor && electron .",
+    "test": "npm run vendor && node test/app.test.mjs",
+    "dist": "npm run vendor && electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.reksayp.pinapdf",
+    "productName": "PinaPDF",
+    "files": [
+      "electron/**",
+      "renderer/**"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "extraFiles": [
+      {
+        "from": "helper/out/PinaPDF-Combine.exe",
+        "to": "PinaPDF-Combine.exe"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "PinaPDF-Setup-${version}.${ext}",
+      "shortcutName": "PinaPDF",
+      "include": "build/installer.nsh"
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PinaPDF.Document",
+        "description": "Dokumen PDF",
+        "role": "Viewer"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "playwright-core": "^1.66.1"
+  }
+}
