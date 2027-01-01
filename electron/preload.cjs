@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('pinapdf', {
   onCloseRequest: fn => ipc.on('close-request', () => fn()),
   closeNow: () => ipc.send('close-now'),
   dirty: n => ipc.send('dirty', n),
-  grant: file => { const p = webUtils.getPathForFile(file); ipc.send('grant', p); return p; },
+  grant: file => { const p = webUtils ? webUtils.getPathForFile(file) : file.path; ipc.send('grant', p); return p; },
   remember: file => ipc.send('remember', file),
   read: file => ipc.invoke('read', file),
   reopen: file => ipc.invoke('reopen', file),

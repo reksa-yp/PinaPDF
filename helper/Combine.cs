@@ -26,7 +26,7 @@ static class Combine
             mode = "--compress ";
             args = new List<string>(args).GetRange(1, args.Length - 1).ToArray();
         }
-        string queue = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinaPDF", mode == "" ? "queue" : "queue-compress");
+        string queue = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinaPDF"), mode == "" ? "queue" : "queue-compress");
         Directory.CreateDirectory(queue);
         if (args.Length > 0)
         {

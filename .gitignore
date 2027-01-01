@@ -2,3 +2,4 @@ node_modules/
 dist/
 renderer/lib/
 helper/out/
+dist-win7/

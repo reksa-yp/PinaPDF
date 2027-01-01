@@ -11,7 +11,8 @@ function Wait-Title($want) {
 }
 function Stop-App { Get-Process PinaPDF -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
 
-$setup = (Get-ChildItem dist\PinaPDF-Setup-*.exe)[0].FullName
+$out = if ($env:PINA_DIST) { $env:PINA_DIST } else { 'dist' }
+$setup = (Get-ChildItem $out\PinaPDF-Setup-*.exe)[0].FullName
 Start-Process $setup -ArgumentList '/S' -Wait
 Stop-App
 $key = 'Registry::HKEY_CURRENT_USER\Software\Classes\*\shell\PinaPDF.Combine'

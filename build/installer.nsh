@@ -5,6 +5,12 @@
 !define PINA_KEY "Software\PinaPDF"
 
 !macro preInit
+  !ifndef PINA_WIN7
+    ${IfNot} ${AtLeastWin10}
+      MessageBox MB_OK|MB_ICONINFORMATION "This version needs Windows 10 or 11. For older Windows, download PinaPDF-Setup-Win7.$\r$\n$\r$\nVersi ini untuk Windows 10 dan 11. Untuk Windows lama, unduh PinaPDF-Setup-Win7." /SD IDOK
+      Quit
+    ${EndIf}
+  !endif
   ; Bawaan bahasa Inggris. Bila PinaPDF sudah pernah dipasang, bahasa yang lama yang ditawarkan.
   StrCpy $LANGUAGE 1033
   ReadRegStr $0 HKCU "${PINA_KEY}" "Language"

@@ -16,6 +16,15 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 - **Combine:** PDF, JPG, PNG, WebP, GIF, BMP and TXT. Select files in File Explorer, right-click, **Combine with PinaPDF**. On Windows 11 it is under **Show more options** (Shift + right-click).
 - **Notes:** collect text and snapshots by topic and export them to Word or TXT.
 
+## Windows versions
+
+| File | For |
+| --- | --- |
+| `PinaPDF-Setup-x.y.z.exe` | Windows 10 and 11, 64-bit |
+| `PinaPDF-Setup-Win7-x.y.z.exe` | Windows 7, 8 and older PCs, 32-bit or 64-bit |
+
+The Windows 7 version has the same features but runs on Electron 22, the last version that supports Windows 7. That engine no longer gets security fixes, so only open PDFs you trust with it.
+
 ## Limits
 
 - Locked PDFs can be read, not changed or combined.

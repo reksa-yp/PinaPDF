@@ -112,19 +112,20 @@ function drawZoom(d) {
   if (typeof d.zoom === 'number' && !o.some(x => x[0] === d.zoom)) o.push([d.zoom, Math.round(d.zoom * 100) + '%']);
   $('zoom').replaceChildren(...o.map(([v, t]) => new Option(t, v, false, v === d.zoom)));
 }
+let moved = -1e3; box.addEventListener('scroll', () => { if (performance.now() - laid > 300) moved = performance.now(); }, { passive: true }); let laid = 0; // saat digulir cepat, halaman yang hanya lewat tidak digambar
 export function layout() {
   on.flush.forEach(f => f()); const d = S.cur, id = ++run; if (!d || !box.clientWidth) return; d.scale = scaleOf(d); drawZoom(d); seen?.disconnect();
-  const keep = d.page, part = d.top, left = box.scrollWidth > box.clientWidth ? (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth : .5;
+  const keep = d.page, part = d.top, left = box.doc === d && box.scrollWidth > box.clientWidth ? (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth : .5;
   const list = d.pages.map((P, i) => { const v = viewport(P, PX * d.scale), e = el('div', 'page'); e.style.cssText = `width:${Math.floor(v.width)}px;height:${Math.floor(v.height)}px;--scale-factor:${PX * d.scale}`; e.dataset.i = i; return e; });
-  for (const e of box.children) clear(e); box.replaceChildren(...list);
+  for (const e of box.children) clear(e); box.replaceChildren(...list); box.doc = d; laid = performance.now();
   const e = list[keep - 1]; box.scrollTop = e.offsetTop - 12 + part * e.offsetHeight; box.scrollLeft = left * box.scrollWidth - box.clientWidth / 2;
-  seen = new IntersectionObserver(es => { for (const x of es) x.isIntersecting ? drawPage(d, x.target, id) : clear(x.target); }, { root: box, rootMargin: '600px 0px' });
+  seen = new IntersectionObserver(es => { for (const x of es) if (!x.isIntersecting) clear(x.target); else if (performance.now() - moved > 150) drawPage(d, x.target, id); else if (!x.target.wait) x.target.wait = setTimeout(() => { x.target.wait = 0; drawPage(d, x.target, id); }, 60); }, { root: box, rootMargin: '600px 3000px' });
   list.forEach(x => seen.observe(x)); pageInfo();
 }
-function clear(e) { for (const c of e.querySelectorAll('canvas')) c.width = c.height = 0; e.task?.cancel(); e.task = e.layer = null; e.drawn = false; e.replaceChildren(); }
+function clear(e) { clearTimeout(e.wait); e.wait = 0; for (const c of e.querySelectorAll('canvas')) c.width = c.height = 0; e.task?.cancel(); e.task = e.layer = null; e.drawn = false; e.replaceChildren(); }
 export const viewOf = e => viewport(S.cur.pages[e.dataset.i], PX * S.cur.scale);
 async function drawPage(d, e, id) {
-  if (e.drawn) return; e.drawn = true; const P = d.pages[e.dataset.i], v = viewport(P, PX * d.scale), dpr = Math.min(Math.max(1, devicePixelRatio || 1), 2, Math.sqrt(16e6 / (v.width * v.height)));
+  if (e.drawn || id !== run) return; e.drawn = true; const P = d.pages[e.dataset.i], v = viewport(P, PX * d.scale), dpr = Math.min(Math.max(1, devicePixelRatio || 1), 2, Math.sqrt(16e6 / (v.width * v.height)));
   const c = el('canvas'), marks = el('div', 'marks'), ov = el('canvas', 'ov'), layer = el('div', 'textLayer'); e.dpr = dpr;
   for (const x of [c, ov]) { x.width = Math.floor(v.width * dpr); x.height = Math.floor(v.height * dpr); } e.append(c, marks, ov, layer); paint(e);
   try {

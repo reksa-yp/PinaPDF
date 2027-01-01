@@ -1,6 +1,6 @@
 // Menjalankan aplikasi asli dan menguji: buka PDF, --list (menu klik kanan), gabung, simpan tanpa menimpa.
 import { _electron } from 'playwright-core';
-import electron from 'electron';
+import electronNow from 'electron'; const electron = process.env.ELECTRON || electronNow; // ELECTRON: uji versi Windows 7
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -15,6 +15,7 @@ fs.writeFileSync(at('catatan.txt'), 'Halo'); fs.writeFileSync(at('Gabungan.pdf')
 for (const d of ['profil', 'profil-gambar', 'profil-en']) { fs.mkdirSync(at(d)); fs.writeFileSync(at(d + '/pengaturan.json'), JSON.stringify(d === 'profil-en' ? {} : { lang: 'id', donated: true })); }
 const list = (name, files) => { fs.writeFileSync(at(name), files.map(at).join('\r\n')); return at(name); };
 process.env.PINAPDF_DONATION = ''; // uji tidak memanggil server sungguhan
+const quit = async a => { const p = a.process(), gone = new Promise(r => p.exitCode !== null ? r() : p.once('exit', r)); await a.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, new Promise(r => setTimeout(r, 8000))]); }; // tunggu kunci profil dilepas
 const flags = process.platform === 'linux' ? ['--no-sandbox'] : [];
 
 const data = '--user-data-dir=' + at('profil'); flags.push(data);
@@ -24,7 +25,7 @@ const data = '--user-data-dir=' + at('profil'); flags.push(data);
   await p.waitForFunction(() => document.querySelectorAll('.row').length === 2); await p.click('#go'); await p.waitForSelector('#done:not([hidden])'); await p.click('#dOpen');
   await p.waitForFunction(() => document.querySelector('.page .textLayer')); await p.waitForTimeout(1000);
   const r = await p.evaluate(() => { const b = document.querySelector('#pages').getBoundingClientRect(), f = document.querySelector('.foot').getBoundingClientRect(); return { tinggi: b.height / innerHeight, bawah: Math.round(f.bottom) - innerHeight, atas: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('#pages')?.id }; });
-  await a.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  await quit(a);
   assert.ok(r.tinggi > .4, `area baca terjepit: ${r.tinggi}`); assert.equal(r.bawah, 0); assert.equal(r.atas, 'pages');
 }
 // Pemasangan baru: bahasa Inggris, pop up donasi muncul tiap dibuka sampai pengguna menyatakan sudah donasi, lalu bahasa diganti.
@@ -32,7 +33,7 @@ for (const step of ['pertama', 'kedua', 'sesudah donasi']) {
   const a = await _electron.launch({ executablePath: electron, args: ['.', ...flags, '--user-data-dir=' + at('profil-en')] }), p = await a.firstWindow(), bad = []; p.on('console', m => { if (m.type() === 'error') bad.push(m.text()); });
   if (step !== 'sesudah donasi') { await p.waitForSelector('dialog.sup'); assert.match(await p.innerText('dialog.sup'), /This app is free[\s\S]*Open Saweria/); await p.click(step === 'pertama' ? 'dialog .acts button:has-text("Maybe later")' : 'dialog .acts button:has-text("I have donated")'); await p.waitForTimeout(300); }
   else { await p.waitForSelector('.start'); await p.waitForTimeout(2000); assert.equal(await p.locator('dialog').count(), 0); assert.match(await p.innerText('body'), /What would you like to do/); await p.click('[data-rb=tools]'); assert.ok(await p.isVisible('#bOpt') && await p.isEnabled('#bOpt')); assert.equal(await p.isEnabled('#bOcr'), false); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'alat.png') }); { await p.click('#bOpt'); assert.equal(await p.isVisible('#vComp'), true); await p.click('#mJoin'); await p.click('#mComp'); assert.match(await p.title(), /^Compress PDF/); await p.click('[data-rb=home]'); const over = await p.evaluate(() => { const t = document.querySelector('.top'); return t.scrollWidth - t.clientWidth; }); assert.ok(over <= 0, 'kepala jendela terlalu lebar: ' + over); } await p.click('#bLang'); await p.click('#menu button:has-text("Bahasa Indonesia")'); const q = await a.waitForEvent('window'); await q.waitForSelector('.start'); assert.match(await q.innerText('.start'), /Mau mengerjakan apa/); }
-  assert.deepEqual(bad, []); await a.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  assert.deepEqual(bad, []); await quit(a);
 }
 // Dengan server donasi: kode tampil, tombol tidak bisa dipakai sebelum donasi benar-benar masuk, lalu pop up hilang sendiri.
 {
@@ -42,7 +43,7 @@ for (const step of ['pertama', 'kedua', 'sesudah donasi']) {
   await p.click('.sayline button'); await p.waitForSelector('#sayMsg'); await p.selectOption('.say select', 'masalah'); await p.fill('#sayMsg', 'Tolong tambah nomor halaman'); await p.fill('.say input', 'budi@example.com'); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'saran.png') }); await p.click('.sayfoot .main'); await p.waitForFunction(() => document.querySelector('.sayfoot .state').textContent.startsWith('Sent')); { const d = await adminData(url); assert.deepEqual([d.saran.length, d.saran[0].jenis, d.saran[0].pesan, d.saran[0].kontak], [1, 'masalah', 'Tolong tambah nomor halaman', 'budi@example.com']); assert.match(d.saran[0].versi, /^\d+\.\d+\.\d+ \(en\)$/); }
   await p.click('.htabs [data-t=about]'); assert.match(await p.innerText('.about'), /Made by\s+ASKER[\s\S]*asker\.hdt-bersama\.web\.id/); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'tentang.png') }); await p.keyboard.press('Escape'); await p.click('#bSup'); await p.waitForSelector('dialog.sup .code');
   assert.equal(await donate(url, 'Semangat! ' + code.toLowerCase().replaceAll('-', ' '), 'kunci-salah'), 403); assert.equal(await p.locator('dialog.sup').count(), 1); assert.equal(await donate(url, 'Semangat! ' + code.toLowerCase().replaceAll('-', ' ')), 200);
-  await p.waitForFunction(() => !document.querySelector('dialog'), null, { timeout: 15000 }); await a.evaluate(({ app }) => app.exit(0)).catch(() => {}); a = await open(); p = await a.firstWindow(); await p.waitForSelector('.start'); await p.waitForTimeout(2500); assert.equal(await p.locator('dialog').count(), 0); await a.evaluate(({ app }) => app.exit(0)).catch(() => {}); close();
+  await p.waitForFunction(() => !document.querySelector('dialog'), null, { timeout: 15000 }); await quit(a); a = await open(); p = await a.firstWindow(); await p.waitForSelector('.start'); await p.waitForTimeout(2500); assert.equal(await p.locator('dialog').count(), 0); await quit(a); close();
 }
 const app = await _electron.launch({ executablePath: electron, args: ['.', ...flags, at('dok.pdf')] });
 try {
@@ -153,6 +154,11 @@ try {
   fs.copyFileSync(at('besar.pdf'), at('buka.pdf')); spawnSync(electron, ['.', ...flags, at('buka.pdf')], { timeout: 30000 }); await page.waitForFunction(() => document.title.startsWith('buka.pdf')); await page.click('#mComp'); await page.waitForSelector('#cList .row'); assert.equal(await page.locator('#cList .row').count(), 1); assert.match(await row(0), /buka\.pdf/);
   await page.check('input[value=low]'); await page.click('#cGo'); await page.waitForSelector('#cOver:not([hidden])'); await page.click('#cOver'); await shot('ganti'); await page.click('dialog .main'); await saved('buka.pdf diganti'); assert.ok(fs.statSync(at('buka.pdf')).size < 80000); await page.click('[data-rb=home]'); assert.equal((await page.title()).startsWith('buka.pdf'), true); await page.click('#mJoin'); await page.click('#jOpen'); await page.waitForFunction(() => [...document.querySelectorAll('#list .row b')].some(b => b.textContent === 'buka.pdf')); await page.click('[data-rb=home]'); await page.keyboard.press('Control+w');
 
+  // ---------- Ukuran halaman campur: halaman sempit tetap terlihat di samping halaman yang jauh lebih lebar ----------
+  { const d = await PDFDocument.create(); d.addPage([595, 842]).drawText('Sempit', { x: 60, y: 700 }); for (let i = 0; i < 4; i++) d.addPage([1500, 600]); d.addPage([595, 842]); fs.writeFileSync(at('campur.pdf'), await d.save()); }
+  spawnSync(electron, ['.', ...flags, at('campur.pdf')], { timeout: 30000 }); await page.waitForFunction(() => document.title.startsWith('campur.pdf')); await page.waitForSelector('.page:first-child .textLayer span'); await shot('campur');
+  assert.ok(await page.evaluate(() => { const b = document.querySelector('#pages').getBoundingClientRect(), e = document.querySelector('.page').getBoundingClientRect(); return e.left >= b.left - 1 && e.right <= b.right + 1; }), 'halaman sempit harus terlihat penuh'); await page.keyboard.press('Control+w');
+
   // ---------- Geser teks dan gambar yang sudah ada ----------
   const gd = await PDFDocument.create(), gp = gd.addPage([500, 600]), gj = await gd.embedJpg(big[0]), gk = gp.node.newXObject('Im', gj.ref); gp.drawText('Pindahkan saya', { x: 50, y: 500, size: 18 }); gp.drawText('Tetap di sini', { x: 50, y: 470, size: 12 }); gp.drawImage(gj, { x: 300, y: 400, width: 120, height: 90 }); gp.drawImage(await gd.embedPng(big[1]), { x: 300, y: 100, width: 90, height: 70 });
   gp.pushOperators(pushGraphicsState(), concatTransformationMatrix(100, 0, 0, -75, 50, 275), drawObject(gk), popGraphicsState()); fs.writeFileSync(at('geser.pdf'), await gd.save()); const size0 = fs.statSync(at('geser.pdf')).size; // gambar ketiga tercermin
@@ -177,7 +183,7 @@ try {
   // Cetak: pratinjau, lalu tata letak lembar diperiksa lewat PDF
   await app.evaluate(({ ipcMain, BrowserWindow }, out) => {
     ipcMain.removeHandler('printers'); ipcMain.handle('printers', () => [{ name: 'Uji', displayName: 'Printer uji', isDefault: true }]); ipcMain.removeHandler('print');
-    ipcMain.handle('print', async (_e, o) => { const b = await BrowserWindow.getAllWindows()[0].webContents.printToPDF({ landscape: o.landscape, pageSize: { width: o.paper[0] / 25400, height: o.paper[1] / 25400 }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, printBackground: true }); process.getBuiltinModule('fs').writeFileSync(out, b); return true; });
+    ipcMain.handle('print', async (_e, o) => { const b = await BrowserWindow.getAllWindows()[0].webContents.printToPDF({ landscape: o.landscape, pageSize: { width: o.paper[0] / 25400, height: o.paper[1] / 25400 }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, printBackground: true }); (process.getBuiltinModule?.('fs') ?? process.mainModule.require('fs')).writeFileSync(out, b); return true; });
   }, at('cetak.pdf'));
   const sheets = async () => (await PDFDocument.load(fs.readFileSync(at('cetak.pdf')))).getPages().map(p => p.getSize()).map(s => (Math.abs(s.width - 595) < 2 && Math.abs(s.height - 842) < 2 ? 'tegak' : Math.abs(s.width - 842) < 2 && Math.abs(s.height - 595) < 2 ? 'mendatar' : `${s.width}x${s.height}`));
   await use('#bPrint'); await page.selectOption('dialog select >> nth=1', 'all'); await page.waitForSelector('.pv canvas'); await shot('cetak'); await page.click('dialog .main'); await saved('Dikirim ke printer'); assert.deepEqual(await sheets(), ['tegak', 'tegak', 'tegak']);

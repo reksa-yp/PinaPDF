@@ -77,8 +77,8 @@ dialog h2{font:700 23px/1.2 var(--head);margin:0 0 8px}dialog p{margin:0 0 14px;
 .th.before::before,.th.after::after{content:"";position:absolute;left:0;right:0;height:4px;background:var(--mango);border-radius:2px}.th.before::before{top:-4px}.th.after::after{bottom:-4px}
 .cut{width:100%;min-height:30px;margin-bottom:4px;border:1px dashed var(--line)}.cut[aria-pressed=true]{border:2px solid var(--mango)}
 .ribbon{position:absolute;top:0;right:14px;width:18px;height:34px;background:#f5a800;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}.th .ribbon{right:5px;width:11px;height:20px}
-#pages{flex:1;overflow:auto;padding:20px;position:relative}
-.page{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 1px 2px #0a1f4226,0 6px 18px #0a1f421f;overflow:hidden}
+#pages{flex:1;overflow:auto;padding:20px;position:relative;display:grid;justify-items:center;align-content:start}
+.page{position:relative;margin:0 0 18px;background:#fff;box-shadow:0 1px 2px #0a1f4226,0 6px 18px #0a1f421f;overflow:hidden}
 .page canvas{position:absolute;inset:0;width:100%;height:100%}.page .ov{pointer-events:none}
 .marks{position:absolute;inset:0;pointer-events:none;z-index:1}.textLayer{z-index:2}.nh{position:absolute;background:var(--c);opacity:.38}.nh.box{background:none;border:3px solid var(--c);opacity:.9}.nh.hot{opacity:.7;outline:2px solid #0008}
 #strip hr{width:1px;height:28px;border:0;background:var(--line);margin:0 2px}#strip{gap:3px}#strip button:not(.sw,.ic,.bi){padding:0 9px;gap:6px}#strip .sw{width:34px}#strip select{width:140px}#strip .num{width:72px}#strip .bi{width:40px;padding:0;font-family:Georgia,serif}#strip .b{font-weight:700}#strip .i{font-style:italic}#strip svg.i{width:18px;height:18px}#strip input[type=color]{width:44px;padding:4px}

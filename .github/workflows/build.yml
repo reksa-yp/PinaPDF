@@ -1,7 +1,7 @@
 name: Buat installer Windows
 on:
   push:
-    branches: [main]
+    branches: [main, windows7]
     tags: ['v*']
   workflow_dispatch:
 permissions:
@@ -38,20 +38,54 @@ jobs:
             dist/PinaPDF-Setup-*.exe.blockmap
             dist/latest.yml
           if-no-files-found: error
+  win7: # installer untuk Windows 7 dan 8, lihat build/win7.cjs
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PINA_DIST: dist-win7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm i --no-save electron@22.3.27 playwright-core@1.58.0
+      - run: node node_modules/electron/install.js
+      - run: npm test
+        env:
+          SHOTS: ${{ runner.temp }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tangkapan-layar-win7
+          path: ${{ runner.temp }}/*.png
+      - run: helper\build-win7.cmd
+        shell: cmd
+      - run: npm run dist:win7
+      - name: Uji installer dan menu klik kanan
+        run: .\test\installer.ps1
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinaPDF-Setup-Win7
+          path: |
+            dist-win7/PinaPDF-Setup-*.exe
+            dist-win7/PinaPDF-Setup-*.exe.blockmap
+            dist-win7/win7.yml
+          if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, win7]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: PinaPDF-Setup }
+        with: { pattern: PinaPDF-Setup*, merge-multiple: true }
       # Rilis boleh sudah dibuat dari web GitHub, atau belum ada sama sekali
       - run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "PinaPDF $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
-          gh release upload "$GITHUB_REF_NAME" PinaPDF-Setup-*.exe PinaPDF-Setup-*.exe.blockmap latest.yml --clobber
+          gh release upload "$GITHUB_REF_NAME" PinaPDF-Setup-*.exe PinaPDF-Setup-*.exe.blockmap latest.yml win7.yml --clobber
           gh release edit "$GITHUB_REF_NAME" --title "PinaPDF $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
         env:
           GH_TOKEN: ${{ github.token }}

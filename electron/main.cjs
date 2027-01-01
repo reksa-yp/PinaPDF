@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, protocol, session, shell } = require('electron');
+const legacy = require('./legacy.cjs');
 const { execFileSync, execFile } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
@@ -40,19 +41,19 @@ else {
   });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
-    protocol.handle('app', req => {
-      const file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(req.url).pathname)));
-      return file.startsWith(ROOT + path.sep) ? net.fetch(pathToFileURL(file).href) : new Response('', { status: 404 });
-    });
+    const find = url => { const file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(url).pathname))); return file.startsWith(ROOT + path.sep) ? file : null; };
+    if (legacy.old) legacy.serve('app', find);
+    else protocol.handle('app', req => { const file = find(req.url); return file ? net.fetch(pathToFileURL(file).href) : new Response('', { status: 404 }); });
     session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerEnabled(false); // jangan mengunduh kamus dari internet
     Menu.setApplicationMenu(null); lang = readLang();
     createWindow(); deliver(first); startUpdates();
   });
 }
 
+const OLD_WINDOWS = process.platform === 'win32' && parseInt(require('node:os').release()) < 10;
 function createWindow() {
   win = new BrowserWindow({
-    width: 1200, height: 800, minWidth: 480, minHeight: 420, show: false, backgroundColor: '#102f5e', titleBarStyle: 'hidden', titleBarOverlay: { color: '#102f5e', symbolColor: '#ffffff', height: 48 },
+    width: 1200, height: 800, minWidth: 480, minHeight: 420, show: false, backgroundColor: '#102f5e', ...(OLD_WINDOWS ? {} : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#102f5e', symbolColor: '#ffffff', height: 48 } }), // Windows 7 dan 8 memakai bingkai bawaannya
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, additionalArguments: ['--pina-lang=' + lang, '--pina-version=' + app.getVersion()] }
   });
@@ -135,7 +136,7 @@ function donationCode() {
 ipcMain.handle('donation', () => DONATION ? { code: donationCode() } : null);
 ipcMain.handle('donationCheck', async () => { // true, false, atau null bila server tidak bisa dihubungi
   if (!DONATION) return null;
-  try { const r = await net.fetch(`${DONATION}/cek?kode=${donationCode()}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const ok = (await r.json()).ok === true; if (ok && !settings().donated) fs.writeFileSync(dataFile('settings'), JSON.stringify({ ...settings(), donated: true })); return ok; } catch { return null; }
+  try { const r = await legacy.request(`${DONATION}/cek?kode=${donationCode()}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const ok = (await r.json()).ok === true; if (ok && !settings().donated) fs.writeFileSync(dataFile('settings'), JSON.stringify({ ...settings(), donated: true })); return ok; } catch { return null; }
 });
 ipcMain.handle('copyText', (_e, t) => clipboard.writeText(String(t).slice(0, 200)));
 ipcMain.handle('settings', () => ({ donated: !!settings().donated, updated: process.argv.includes('--updated') }));
@@ -147,7 +148,7 @@ ipcMain.on('reload', () => { ready = false; const o = win; createWindow(); o.des
 ipcMain.on('saweria', () => shell.openExternal('https://saweria.co/reksayp'));
 ipcMain.on('web', () => shell.openExternal('https://asker.hdt-bersama.web.id/'));
 ipcMain.handle('feedback', async (_e, f) => { // 'ok', 'limit', atau 'error'
-  if (!DONATION) return 'error'; try { const r = await net.fetch(`${DONATION}/saran`, { method: 'POST', body: JSON.stringify({ jenis: f.jenis, pesan: f.pesan, kontak: f.kontak, versi: `${app.getVersion()} (${lang})` }), signal: AbortSignal.timeout(12000) }); return r.ok ? 'ok' : r.status === 429 ? 'limit' : 'error'; } catch { return 'error'; }
+  if (!DONATION) return 'error'; try { const r = await legacy.request(`${DONATION}/saran`, { method: 'POST', body: JSON.stringify({ jenis: f.jenis, pesan: f.pesan, kontak: f.kontak, versi: `${app.getVersion()} (${lang})` }), signal: AbortSignal.timeout(12000) }); return r.ok ? 'ok' : r.status === 429 ? 'limit' : 'error'; } catch { return 'error'; }
 });
 
 // Update dari GitHub Releases. Diunduh hanya bila pengguna setuju.
