@@ -1,0 +1,108 @@
+// Inti dokumen. Dokumen = daftar halaman { id, src, i, rot, ann, ocr } yang tidak pernah diubah di tempat,
+// sehingga Urungkan cukup menyimpan daftar lama. PDF baru ditulis saat menyimpan (build).
+import * as pdfjs from '../lib/pdf.min.js';
+import { el, uid } from './ui.js';
+const LIB = new URL('../lib/', import.meta.url).href;
+pdfjs.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.js';
+export { pdfjs, LIB };
+const L = window.PDFLib; export const { PDFDocument, StandardFonts, degrees, rgb } = L;
+
+export function loadPdf(bytes, onPassword) {
+  const task = pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, cMapUrl: LIB + 'cmaps/', cMapPacked: true, standardFontDataUrl: LIB + 'standard_fonts/' });
+  if (onPassword) task.onPassword = async (set, why) => { const p = await onPassword(why === 2); p == null ? task.destroy() : set(p); };
+  return task.promise;
+}
+export async function openSource(bytes, onPassword) {
+  const pdf = await loadPdf(bytes, onPassword), proxies = [];
+  for (let i = 1; i <= pdf.numPages; i++) proxies.push(await pdf.getPage(i));
+  const perms = await pdf.getPermissions(); // null = tidak dienkripsi
+  return { pdf, bytes, proxies, locked: perms !== null, canPrint: perms === null || perms.includes(4), images: {} };
+}
+export const pagesOf = src => src.proxies.map((_, i) => ({ id: uid(), src, i, rot: 0, ann: [], ocr: null }));
+export const proxy = P => P.src.proxies[P.i];
+export const rotation = P => (proxy(P).rotate + P.rot) % 360;
+export const viewport = (P, scale) => proxy(P).getViewport({ scale, rotation: rotation(P) });
+
+const images = new Map(); // gambar tanda tangan: dataURL -> HTMLImageElement
+export async function image(url) { if (!images.has(url)) { const im = new Image(); im.src = url; await im.decode(); images.set(url, im); } return images.get(url); }
+
+// Coretan disimpan dalam koordinat PDF, jadi tetap pas saat zoom atau diputar.
+export function drawAnn(g, ann, v) {
+  for (const a of ann) {
+    g.save();
+    if (a.t === 'ink') {
+      g.globalAlpha = a.a; g.strokeStyle = a.c; g.lineWidth = a.w * v.scale; g.lineCap = g.lineJoin = 'round'; g.beginPath();
+      for (let k = 0; k < a.pts.length; k += 2) { const [x, y] = v.convertToViewportPoint(a.pts[k], a.pts[k + 1]); k ? g.lineTo(x + .01, y) : g.moveTo(x, y); }
+      g.stroke();
+    } else if (images.has(a.img)) {
+      const [x, y] = v.convertToViewportPoint(a.x, a.y); g.translate(x, y); g.rotate((v.rotation - a.ang) * Math.PI / 180); g.drawImage(images.get(a.img), 0, -a.h * v.scale, a.w * v.scale, a.h * v.scale);
+    }
+    g.restore();
+  }
+}
+// Sudut-sudut tanda tangan dalam koordinat PDF: anchor kiri bawah, diputar berlawanan jarum jam sebesar ang.
+export function sigBox(a) { const r = a.ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), p = (u, v) => [a.x + u * c - v * s, a.y + u * s + v * c]; return [p(0, 0), p(a.w, 0), p(a.w, a.h), p(0, a.h)]; }
+
+export async function renderPage(P, scale, { ann = true, signal } = {}) {
+  let v = viewport(P, scale); const k = Math.min(1, Math.sqrt(40e6 / (v.width * v.height))); if (k < 1) v = viewport(P, scale * k);
+  const c = el('canvas'); c.width = Math.max(1, Math.round(v.width)); c.height = Math.max(1, Math.round(v.height));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  const t = proxy(P).render({ canvasContext: g, viewport: v }); if (signal) signal.cancel = () => t.cancel(); await t.promise;
+  if (ann) { for (const a of P.ann) if (a.img) await image(a.img); drawAnn(g, P.ann, v); } return c;
+}
+export const toBlob = (c, type = 'image/png', q) => new Promise(r => c.toBlob(r, type, q));
+export const blobBytes = async b => new Uint8Array(await b.arrayBuffer());
+
+const textCache = new WeakMap();
+export async function pageText(P) { // urutan string yang sama dengan lapisan teks di layar
+  if (P.ocr) return P.ocr.map(w => w.s + ' ');
+  const p = proxy(P); if (!textCache.has(p)) textCache.set(p, p.getTextContent().then(t => t.items.filter(x => x.str !== undefined).map(x => x.str))); return textCache.get(p);
+}
+
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+async function stamp(out, page, P, fonts) {
+  if (!P.ann.length && !P.ocr) return;
+  const ctx = out.context, node = page.node; node.normalize();
+  node.wrapContentStreams(ctx.getPushGraphicsStateContentStream(), ctx.getPopGraphicsStateContentStream()); // isi lama tidak boleh menggeser coretan
+  const ops = []; const { PDFOperator: _o, pushGraphicsState: q, popGraphicsState: Q } = L;
+  if (P.ocr) {
+    fonts.ocr ??= await out.embedFont(StandardFonts.Helvetica); const f = fonts.ocr; fonts.set ??= new Set(f.getCharacterSet()); const name = node.newFontDictionary('PinaOCR', f.ref);
+    ops.push(q(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible), L.setFontAndSize(name, 1));
+    for (const w of P.ocr) {
+      const s = [...w.s].map(c => fonts.set.has(c.codePointAt(0)) ? c : '?').join(''), r = w.ang * Math.PI / 180, kx = w.w / Math.max(.01, f.widthOfTextAtSize(s, 1)), ky = w.h;
+      ops.push(L.setTextMatrix(kx * Math.cos(r), kx * Math.sin(r), -ky * Math.sin(r), ky * Math.cos(r), w.x, w.y), L.showText(f.encodeText(s)));
+    }
+    ops.push(L.endText(), Q());
+  }
+  for (const a of P.ann) if (a.t === 'ink') {
+    const gs = node.newExtGState('PinaGS', ctx.register(ctx.obj({ Type: 'ExtGState', CA: a.a })));
+    ops.push(q(), L.setGraphicsState(gs), L.setStrokingRgbColor(...hex(a.c)), L.setLineWidth(a.w), L.setLineCap(1), L.setLineJoin(1), L.moveTo(a.pts[0], a.pts[1]));
+    for (let k = 2; k < a.pts.length; k += 2) ops.push(L.lineTo(a.pts[k] + .01, a.pts[k + 1])); ops.push(L.stroke(), Q());
+  }
+  page.pushOperators(...ops);
+  for (const a of P.ann) if (a.t === 'sig') { fonts[a.img] ??= await out.embedPng(a.img); page.drawImage(fonts[a.img], { x: a.x, y: a.y, width: a.w, height: a.h, rotate: degrees(a.ang) }); }
+}
+// Menulis daftar halaman menjadi byte PDF.
+// raster: fungsi P -> canvas bila halaman itu harus dijadikan gambar (Ratakan).
+export async function build(pages, { raster, onPage } = {}) {
+  const src0 = pages[0].src; if (pages.some(P => P.src.locked)) throw new Error('locked');
+  const same = pages.length === src0.proxies.length && pages.every((P, k) => P.src === src0 && P.i === k);
+  if (same && !raster && pages.every(P => !P.rot && !P.ann.length && !P.ocr)) return src0.bytes;
+  const fonts = {}; let out, list;
+  if (same && !raster) { out = await PDFDocument.load(src0.bytes, { updateMetadata: false }); list = out.getPages(); } // bookmark, form, dan metadata asli tetap ada
+  else {
+    out = await PDFDocument.create(); list = []; const loaded = new Map(), groups = new Map(), seen = new Map();
+    for (const [k, P] of pages.entries()) { // salinan ganda halaman yang sama harus terpisah supaya coretannya tidak ikut
+      if (raster?.(P)) continue; const key = P.src, n = seen.get(key)?.get(P.i) || 0; if (!seen.has(key)) seen.set(key, new Map()); seen.get(key).set(P.i, n + 1);
+      if (!groups.has(key)) groups.set(key, []); (groups.get(key)[n] ??= []).push([k, P.i]);
+    }
+    for (const [src, rounds] of groups) { if (!loaded.has(src)) loaded.set(src, await PDFDocument.load(src.bytes, { updateMetadata: false })); for (const r of rounds) { const got = await out.copyPages(loaded.get(src), r.map(x => x[1])); r.forEach((x, j) => { list[x[0]] = got[j]; }); } }
+    for (const [k, P] of pages.entries()) {
+      const dpi = raster?.(P);
+      if (dpi) { const v = viewport(P, 1), c = await renderPage(P, dpi / 72), im = await out.embedJpg(await blobBytes(await toBlob(c, 'image/jpeg', .92))); c.width = 0; out.addPage([v.width, v.height]).drawImage(im, { x: 0, y: 0, width: v.width, height: v.height }); }
+      else out.addPage(list[k]); onPage?.(k + 1);
+    }
+  }
+  for (const [k, P] of pages.entries()) if (!raster?.(P)) { if (P.rot) list[k].setRotation(degrees(rotation(P))); await stamp(out, list[k], P, fonts); }
+  return out.save();
+}

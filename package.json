@@ -1,7 +1,7 @@
 {
   "name": "pinapdf",
   "productName": "PinaPDF",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Pembaca PDF dan penggabung file menjadi satu PDF untuk Windows",
   "author": "reksa-yp",
   "private": true,
@@ -51,10 +51,14 @@
     ]
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/ind": "^1.0.0",
+    "docx": "^9.24.0",
     "electron": "^45.8.3",
     "electron-builder": "^26.18.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
-    "playwright-core": "^1.66.1"
+    "playwright-core": "^1.66.1",
+    "tesseract.js": "^7.0.0"
   }
 }

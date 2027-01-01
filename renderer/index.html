@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PinaPDF</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 :root{color-scheme:light dark;--red:#d7261e;--bg:light-dark(#fff,#1f1f1e);--ink:light-dark(#1a1a19,#f1f1ee);--mute:light-dark(#5d5d59,#b0b0aa);--line:light-dark(#d8d8d4,#3b3b39);--desk:light-dark(#dededa,#121211);--hover:light-dark(#efefec,#30302e);--hot:light-dark(#c01d16,#ff8a82)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -24,17 +24,36 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="open" viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11z"/></symbol>
-<symbol id="side" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></symbol>
-<symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
-<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-<symbol id="rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 3v5h-5"/></symbol>
-<symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></symbol>
-<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
-<symbol id="save" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></symbol>
-<symbol id="grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11z"/></symbol>
+<symbol id="i-side" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 3v5h-5"/></symbol>
+<symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l4 4v12H4V5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 10h-2"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 6 5 5-5 5M20 11H10a5 5 0 0 0 0 10h2"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M9 4c2 0 3 1 3 2v12c0 1-1 2-3 2M15 4c-2 0-3 1-3 2v12c0 1 1 2 3 2"/></symbol>
+<symbol id="i-snap" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19zM13 7l4 4"/></symbol>
+<symbol id="i-mark" viewBox="0 0 24 24"><path d="m8 13 8-9 4 4-9 8zM8 13l-2 4 1 1 4-2M4 21h12"/></symbol>
+<symbol id="i-erase" viewBox="0 0 24 24"><path d="m4 14 9-9 7 7-7 7H8zM9 9l7 7M12 20h8"/></symbol>
+<symbol id="i-sign" viewBox="0 0 24 24"><path d="M3 16c4-1 8-11 5-12S4 15 8 16s4-6 6-6-1 6 1 6 2-3 3-3 0 3 3 3M4 20h16"/></symbol>
+<symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="m8 8.500 12 8M8 15.500l12-8"/></symbol>
+<symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 16l4-9 4 9M9.500 13h5"/></symbol>
+<symbol id="i-flat" viewBox="0 0 24 24"><path d="m12 4 9 5-9 5-9-5zM3 14l9 5 9-5"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8 9h8M8 13h4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></symbol>
+<symbol id="i-ins" viewBox="0 0 24 24"><path d="M6 3h8l4 4v4M6 3v18h6M18 14v7M14.500 17.500h7"/></symbol>
+<symbol id="i-rotl" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 3v5h5"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17h.01"/></symbol>
 </svg>
 
 <style>
@@ -43,6 +62,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .top nav{display:flex;gap:4px}
 .top button{border-radius:8px 8px 0 0;min-height:44px;font-weight:600;padding:0 18px}
 .top button:hover{background:#b81d16!important}
+.top #bHelp{padding:0;border-radius:6px;min-height:40px;margin-bottom:3px}
 .top button[aria-selected=true]{background:var(--bg)!important;color:var(--ink)}
 .view{flex:1;min-height:0;display:flex;flex-direction:column}
 .tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none;padding:4px 12px 0;gap:4px}
@@ -52,56 +72,99 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tab.on .n{font-weight:600}.tab .ic{width:32px}
 .bar{display:flex;align-items:center;gap:4px;padding:6px 12px;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
 .bar hr{width:1px;height:24px;border:0;background:var(--line);margin:0 6px}
-#pg{width:56px;text-align:center}#zoom{width:152px}
-.sp{flex:1}
 #fbar{display:flex;align-items:center;gap:4px;padding:6px 12px;border-bottom:1px solid var(--line);flex:none}
 #q{flex:1;max-width:320px}#fn{font-size:14px;color:var(--mute);padding:0 8px;white-space:nowrap}
 .work{flex:1;min-height:0;display:flex;position:relative;background:var(--desk)}
-#thumbs{width:168px;flex:none;overflow-y:auto;background:var(--bg);border-right:1px solid var(--line);padding:12px}
-.th{display:block;width:100%;height:auto;min-height:0;padding:6px;text-align:center;font-size:13px;margin-bottom:6px;color:var(--ink)}
-.th div{background:#fff;border:1px solid var(--line);margin:0 auto 4px;overflow:hidden}
-.th canvas{width:100%;height:100%;display:block}
-.th.on{color:var(--hot);font-weight:600}.th.on div{outline:3px solid var(--red)}
+.sp{flex:1}
+.empty{margin:auto;text-align:center;padding:60px 24px;max-width:440px}.empty h2{margin:0 0 8px;font-size:24px}.empty p{margin:0 0 18px;color:var(--mute)}.empty br+button{margin-top:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;flex-wrap:wrap;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);flex:none;align-items:stretch}
+.tools button{flex-direction:column;gap:2px;font-size:13px;min-height:50px;min-width:50px;padding:4px 5px;line-height:1.15}
+.tools hr{width:1px;border:0;background:var(--line);margin:6px 2px}
+[aria-pressed=true]{background:light-dark(#fbdcda,#5a2320)!important;color:light-dark(#8f130d,#ffd6d3)}
+#strip,.bar2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#strip{padding:4px 12px;border-bottom:1px solid var(--line);flex:none}
+#strip img{height:36px;max-width:140px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:4px}.tip{font-size:14px;color:var(--mute)}
+.sw{width:40px;padding:0;background:none!important}.sw::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--c);border:1px solid #0005}.sw[aria-pressed=true]::before{outline:3px solid var(--hot);outline-offset:2px}
+#side{width:192px;flex:none;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--line)}
+.sel{display:flex;flex-wrap:wrap;gap:4px;padding:8px;border-bottom:1px solid var(--line);font-size:14px;align-items:center}.sel #selIn{width:100%}.sel button{font-size:14px;min-height:34px;padding:0 8px}.sel button.ic{width:34px}.sel p{margin:0;width:100%}
+#tlist{flex:1;overflow-y:auto;padding:8px 12px;position:relative}
+.th{display:flex;flex-direction:column;gap:4px;width:100%;min-height:0;padding:6px;font-size:13px;margin:0 0 4px;position:relative}
+.th div{background:#fff;border:1px solid var(--line);position:relative;overflow:hidden;flex:none}.th canvas{width:100%;height:100%;display:block}
+.th.on{color:var(--hot);font-weight:600}.th.on div{outline:2px solid var(--red)}.th[aria-selected=true]{background:light-dark(#fbdcda,#5a2320)!important}
+.th.before::before,.th.after::after{content:"";position:absolute;left:0;right:0;height:4px;background:var(--red);border-radius:2px}.th.before::before{top:-4px}.th.after::after{bottom:-4px}
+.cut{width:100%;min-height:30px;margin-bottom:4px;border:1px dashed var(--line)}.cut[aria-pressed=true]{border:2px solid var(--red)}
+.ribbon{position:absolute;top:0;right:14px;width:18px;height:34px;background:#f2b200;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}.th .ribbon{right:5px;width:11px;height:20px}
 #pages{flex:1;overflow:auto;padding:20px;position:relative}
 .page{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 1px 5px #0005;overflow:hidden}
-.page canvas{position:absolute;inset:0;width:100%;height:100%}
+.page canvas{position:absolute;inset:0;width:100%;height:100%}.page .ov{pointer-events:none}
+.marks{position:absolute;inset:0;pointer-events:none}.nh{position:absolute;background:var(--c);opacity:.38}.nh.box{background:none;border:3px solid var(--c);opacity:.9}.nh.hot{opacity:.7;outline:2px solid #0008}
+.rubber{position:absolute;border:2px dashed #d7261e;background:#d7261e18;pointer-events:none}
+#pages:not([data-tool=text]) .page{touch-action:none;user-select:none}#pages:not([data-tool=text]) .textLayer{pointer-events:none}
+#pages[data-tool=pen] .page,#pages[data-tool=mark] .page,#pages[data-tool=snap] .page{cursor:crosshair}#pages[data-tool=erase] .page{cursor:cell}#pages[data-tool=sign] .page{cursor:copy}
+.foot{display:flex;align-items:center;gap:4px;padding:3px 12px;border-top:1px solid var(--line);flex:none;flex-wrap:wrap}.foot hr{width:1px;height:24px;border:0;background:var(--line);margin:0 6px}
+#fname{flex:1;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pg{width:56px;text-align:center}#zoom{width:152px}
+#notes{width:320px;flex:none;display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line)}
+.nh1{padding:10px 12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}.nh1 h2{font-size:18px;margin:0}.nh1 .bar2 select{flex:1;width:0}#ncol{display:flex}
+#nlist{flex:1;overflow-y:auto;margin:0;padding:8px 12px;list-style:none}#nlist li:not(.hint){border-bottom:1px solid var(--line);padding:8px 0}
+.nb{display:flex!important;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;width:100%;padding:6px 8px;gap:4px;overflow-wrap:anywhere}.nb span{background:color-mix(in srgb,var(--c) 32%,transparent);padding:1px 4px}.nb img{max-width:100%;max-height:180px;border:3px solid var(--c);background:#fff}.nb small{color:var(--mute);font-size:13px}.na{display:flex;justify-content:space-between}.na button{font-size:14px;min-height:34px}
 .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;text-align:initial}
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.textLayer span.w{display:block}
 .textLayer span.markedContent{top:0;height:0}
 .textLayer mark{background:#ffe60080;color:transparent}.textLayer mark.cur{background:#ff7a0099}
 .textLayer ::selection{background:#1a73e855}
 .empty{margin:auto;text-align:center;padding:24px;max-width:440px}.empty h2{margin:0 0 8px;font-size:24px}.empty p{margin:0 0 18px;color:var(--mute)}
-@media(max-width:800px){.lbl{display:none}.bar{gap:2px}}
-@media(max-width:640px){#thumbs{position:absolute;inset:0 auto 0 0;z-index:3;width:140px}.top h1{display:none}#pages{padding:12px}.bar hr,.lbl{display:none}.top button{padding:0 14px}}
+@media(max-width:900px){#notes{position:absolute;inset:0 0 0 auto;z-index:4;max-width:100%}}
+@media(max-width:640px){#side{position:absolute;inset:0 auto 0 0;z-index:3}.top h1{display:none}#pages{padding:12px}.foot hr{display:none}#fname{flex-basis:100%}}
 </style>
 <header class="top">
 <h1>PinaPDF</h1>
-<nav role="tablist"><button role="tab" id="mRead" aria-selected="true">Baca PDF</button><button role="tab" id="mJoin" aria-selected="false">Gabung file</button></nav>
+<nav role="tablist"><button role="tab" id="mRead" aria-selected="true">Baca PDF</button><button role="tab" id="mJoin" aria-selected="false">Gabung file</button></nav><span class="sp"></span><button class="ic" id="bHelp" aria-label="Tombol cepat" title="Tombol cepat (F1)"><svg class="i"><use href="#i-help"/></svg></button>
 </header>
 
 <main class="view" id="vRead">
 <div class="tabs" id="tabs"></div>
-<div class="bar" id="bar">
-<button class="line" id="bOpen"><svg class="i"><use href="#open"/></svg>Buka</button>
-<button class="ic" id="bSide" aria-label="Tampilkan thumbnail" title="Thumbnail"><svg class="i"><use href="#side"/></svg></button>
+<div class="tools" role="toolbar" aria-label="Alat">
+<button id="bOpen" title="Buka PDF (Ctrl O)"><svg class="i"><use href="#i-open"/></svg>Buka</button>
+<button id="bSave" data-doc title="Simpan (Ctrl S)"><svg class="i"><use href="#i-save"/></svg>Simpan</button>
+<button id="bSaveAs" data-doc title="Simpan sebagai file baru (F12)"><svg class="i"><use href="#i-dl"/></svg>Simpan sebagai</button>
+<button id="bPrint" data-doc title="Cetak (Ctrl P)"><svg class="i"><use href="#i-print"/></svg>Cetak</button>
 <hr>
-<button class="ic" id="bPrev" aria-label="Halaman sebelumnya" title="Halaman sebelumnya"><svg class="i"><use href="#up"/></svg></button>
-<button class="ic" id="bNext" aria-label="Halaman berikutnya" title="Halaman berikutnya"><svg class="i"><use href="#down"/></svg></button>
-<input id="pg" inputmode="numeric" aria-label="Nomor halaman"><span id="pn"></span>
+<button id="bUndo" data-doc title="Urungkan (Ctrl Z)"><svg class="i"><use href="#i-undo"/></svg>Urungkan</button>
+<button id="bRedo" data-doc title="Ulangi (Ctrl Y)"><svg class="i"><use href="#i-redo"/></svg>Ulangi</button>
 <hr>
-<button class="ic" id="bOut" aria-label="Perkecil" title="Perkecil (Ctrl −)"><svg class="i"><use href="#minus"/></svg></button>
-<select id="zoom" aria-label="Zoom"></select>
-<button class="ic" id="bIn" aria-label="Perbesar" title="Perbesar (Ctrl +)"><svg class="i"><use href="#plus"/></svg></button>
-<button class="ic" id="bRot" aria-label="Putar tampilan" title="Putar tampilan"><svg class="i"><use href="#rot"/></svg></button>
-<button class="ic" id="bFind" aria-label="Cari teks" title="Cari (Ctrl F)"><svg class="i"><use href="#find"/></svg></button>
-<span class="sp"></span>
-<button id="bToJoin"><svg class="i"><use href="#plus"/></svg><span>Gabung<span class="lbl"> dengan file lain</span></span></button>
+<button data-doc data-tool="text" aria-pressed="true" title="Blok dan salin teks (Esc)"><svg class="i"><use href="#i-text"/></svg>Pilih teks</button>
+<button data-doc data-tool="snap" aria-pressed="false" title="Ambil gambar dari halaman"><svg class="i"><use href="#i-snap"/></svg>Snapshot</button>
+<button data-doc data-tool="pen" aria-pressed="false" title="Menulis di halaman"><svg class="i"><use href="#i-pen"/></svg>Pena</button>
+<button data-doc data-tool="mark" aria-pressed="false" title="Menyorot teks"><svg class="i"><use href="#i-mark"/></svg>Stabilo</button>
+<button data-doc data-tool="erase" aria-pressed="false" title="Hapus coretan"><svg class="i"><use href="#i-erase"/></svg>Penghapus</button>
+<button data-doc data-tool="sign" aria-pressed="false" title="Tempel tanda tangan"><svg class="i"><use href="#i-sign"/></svg>Tanda tangan</button>
+<hr>
+<button id="bSplit" data-doc title="Pisah menjadi beberapa PDF" aria-pressed="false"><svg class="i"><use href="#i-cut"/></svg>Pisah</button>
+<button id="bOcr" data-doc title="Kenali teks pada hasil scan"><svg class="i"><use href="#i-ocr"/></svg>OCR</button>
+<button id="bFlat" data-doc title="Ubah halaman menjadi gambar"><svg class="i"><use href="#i-flat"/></svg>Ratakan</button>
+<button id="bToJoin" data-doc title="Gabung dengan file lain"><svg class="i"><use href="#i-plus"/></svg>Gabung</button>
+<hr>
+<button id="bMark" data-doc title="Tandai halaman terakhir dibaca" aria-pressed="false"><svg class="i"><use href="#i-flag"/></svg>Tandai</button>
+<button id="bNotes" aria-pressed="false" title="Kumpulkan catatan"><svg class="i"><use href="#i-note"/></svg>Catatan</button>
+<button id="bFind" data-doc title="Cari teks (Ctrl F)"><svg class="i"><use href="#i-find"/></svg>Cari</button>
 </div>
+<div id="strip" hidden></div>
 <div id="fbar" hidden>
 <input id="q" type="search" placeholder="Cari teks" aria-label="Cari teks"><span id="fn" role="status"></span>
-<button class="ic" id="fP" aria-label="Hasil sebelumnya"><svg class="i"><use href="#up"/></svg></button><button class="ic" id="fN" aria-label="Hasil berikutnya"><svg class="i"><use href="#down"/></svg></button><button class="ic" id="fX" aria-label="Tutup pencarian"><svg class="i"><use href="#x"/></svg></button>
+<button class="ic" id="fP" aria-label="Hasil sebelumnya"><svg class="i"><use href="#i-up"/></svg></button><button class="ic" id="fN" aria-label="Hasil berikutnya"><svg class="i"><use href="#i-down"/></svg></button><button class="ic" id="fX" aria-label="Tutup pencarian"><svg class="i"><use href="#i-x"/></svg></button>
 </div>
-<div class="work"><aside id="thumbs" aria-label="Thumbnail halaman"></aside><div id="pages" tabindex="0" aria-label="Isi dokumen"><div class="empty"><p>Memuat…</p></div></div></div>
+<div class="work">
+<aside id="side" aria-label="Thumbnail halaman">
+<div class="sel"><input id="selIn" data-doc aria-label="Pilih halaman" placeholder="Pilih: 2, 5, 8-12"><button id="selAll" data-doc>Semua</button><button id="selNone" hidden>Batal</button><span class="sp"></span><button class="ic" id="bIns" data-doc aria-label="Sisipkan PDF" title="Sisipkan PDF"><svg class="i"><use href="#i-ins"/></svg></button>
+<p id="selN" class="tip"></p></div>
+<div class="sel" id="selBar" hidden><button class="ic" id="selRotL" aria-label="Putar ke kiri" title="Putar ke kiri"><svg class="i"><use href="#i-rotl"/></svg></button><button class="ic" id="selRotR" aria-label="Putar ke kanan" title="Putar ke kanan"><svg class="i"><use href="#i-rot"/></svg></button><button class="ic" id="selDel" aria-label="Hapus halaman terpilih (Delete)" title="Hapus halaman terpilih (Delete)"><svg class="i"><use href="#i-trash"/></svg></button></div>
+<div class="sel" id="splitBar" hidden><p id="splitT"></p><button class="main" id="splitOk">Selesai</button><button id="splitEach">Tiap halaman</button><button id="splitNo">Batal</button></div>
+<div id="tlist"></div>
+</aside>
+<div id="pages" data-tool="text" tabindex="0" aria-label="Isi dokumen"></div>
+<section id="notes" hidden aria-label="Catatan"><div class="nh1"><h2>Catatan</h2><div class="bar2"><select id="ntopic" aria-label="Topik catatan"></select><button class="ic" id="nAdd" aria-label="Topik baru" title="Topik baru"><svg class="i"><use href="#i-plus"/></svg></button><button class="ic" id="nEdit" aria-label="Ganti judul" title="Ganti judul"><svg class="i"><use href="#i-pen"/></svg></button><button class="ic" id="nDel" aria-label="Hapus topik" title="Hapus topik"><svg class="i"><use href="#i-trash"/></svg></button></div><div id="ncol" role="group" aria-label="Warna catatan"></div><div class="bar2"><button class="main" id="nTake">Ambil catatan</button><button class="line" id="nExp">Ekspor</button></div></div><ol id="nlist"></ol></section>
+</div>
+<div class="foot"><button class="ic" id="bSide" data-doc aria-label="Tampilkan thumbnail" title="Tampilkan thumbnail"><svg class="i"><use href="#i-side"/></svg></button><span id="fname"></span><button class="ic" id="bPrev" data-doc aria-label="Halaman sebelumnya" title="Halaman sebelumnya"><svg class="i"><use href="#i-up"/></svg></button><button class="ic" id="bNext" data-doc aria-label="Halaman berikutnya" title="Halaman berikutnya"><svg class="i"><use href="#i-down"/></svg></button><input id="pg" data-doc inputmode="numeric" aria-label="Nomor halaman"><span id="pn"></span><hr><button class="ic" id="bRot" data-doc aria-label="Putar halaman" title="Putar halaman"><svg class="i"><use href="#i-rot"/></svg></button><button class="ic" id="bOut" data-doc aria-label="Perkecil (Ctrl −)" title="Perkecil (Ctrl −)"><svg class="i"><use href="#i-minus"/></svg></button><select id="zoom" data-doc aria-label="Zoom"></select><button class="ic" id="bIn" data-doc aria-label="Perbesar (Ctrl +)" title="Perbesar (Ctrl +)"><svg class="i"><use href="#i-plus"/></svg></button></div>
 </main>
 
 <style>
@@ -124,18 +187,24 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #done{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:8px}#done p{margin:0}
 progress{width:100%;accent-color:var(--red)}
 .hint{text-align:center;color:var(--mute);font-size:14px;padding:14px;margin:0}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1a1a19;color:#fff;border:1px solid #555;border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;z-index:9;max-width:calc(100vw - 32px);min-height:48px}
+#toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:#1a1a19;color:#fff;border:1px solid #555;border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;z-index:9;max-width:calc(100vw - 32px);min-height:48px}
 #toast button{color:#ffb3ad;font-weight:600}#toast button:hover{background:#333}
 #drop{position:fixed;inset:0;background:#d7261eee;color:#fff;display:grid;place-items:center;font-size:28px;font-weight:600;z-index:10;pointer-events:none;text-align:center;padding:20px}
-dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:22px;width:min(380px,calc(100vw - 32px))}dialog::backdrop{background:#0008}
-dialog h2{margin:0 0 6px;font-size:20px}dialog p{margin:0 0 14px;color:var(--mute)}dialog input{width:100%}dialog div{display:flex;justify-content:end;gap:8px;margin-top:16px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}dialog.wide{width:min(780px,calc(100vw - 32px))}dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 6px;font-size:20px}dialog p{margin:0 0 14px;color:var(--mute)}dialog input:not([type=checkbox]),dialog select{width:100%}.acts{display:flex;justify-content:end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.fld{display:grid;gap:4px;font-size:14px;color:var(--mute);margin-bottom:10px}.fld>*{font-size:16px;color:var(--ink)}.chk{display:flex;gap:8px;align-items:center;min-height:36px}.chk input{width:18px;min-height:18px;accent-color:var(--red)}.many{max-height:46vh;overflow:auto;padding:2px}
+.pad{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none;cursor:crosshair;display:block;margin-bottom:10px}
+.pw2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px}.pf{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-content:start}.pv{background:var(--desk);height:330px;display:grid;place-items:center;padding:12px}.pv canvas{max-width:100%;max-height:306px;box-shadow:0 1px 5px #0005}@media(max-width:680px){.pw2{grid-template-columns:minmax(0,1fr)}}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0}dt{font-weight:600}dd{margin:0}
+#menu{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px #0004;padding:4px;min-width:200px}#menu button{width:100%;justify-content:flex-start;min-height:36px}#menu hr{border:0;border-top:1px solid var(--line);margin:4px}
+#sheets{display:none}@media print{@page{margin:0}html,body{height:auto;overflow:visible;display:block;background:#fff}body>*:not(#sheets){display:none!important}#sheets{display:block}#sheets img{display:block;width:100vw;height:100vh;object-fit:contain;break-after:page;break-inside:avoid}#sheets img:last-child{break-after:auto}}
 @media(max-width:860px){#vJoin{overflow-y:auto}#vJoin .in{flex-direction:column;flex:none}.set{width:auto;border-left:0;border-top:1px solid var(--line)}#list{overflow:visible}}
 @media(max-width:600px){.row{flex-wrap:wrap}.row .t{flex:1 1 50%}.row label{order:3;flex:1 1 100%;margin-left:36px}.row .b{order:4;margin-left:auto}}
 </style>
 <main class="view" id="vJoin" hidden>
 <div class="in">
 <div class="left">
-<div class="bar"><button class="line" id="jAdd"><svg class="i"><use href="#plus"/></svg>Tambah file</button><button id="jSort">Urutkan nama</button><button id="jClear">Kosongkan</button></div>
+<div class="bar"><button class="line" id="jAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah file</button><button id="jSort">Urutkan nama</button><button id="jClear">Kosongkan</button></div>
 <ol id="list"></ol>
 </div>
 <section class="set" aria-label="Pengaturan hasil">
@@ -144,14 +213,15 @@ dialog h2{margin:0 0 6px;font-size:20px}dialog p{margin:0 0 14px;color:var(--mut
 <label for="oSize">Ukuran halaman gambar<select id="oSize"><option value="a4">A4, gambar di tengah</option><option value="f4">F4 (215 × 330 mm)</option><option value="fit">Ikuti ukuran gambar</option></select></label>
 <button class="main" id="go">Gabungkan jadi PDF</button>
 <progress id="prog" hidden max="1" value="0" aria-label="Proses penggabungan"></progress>
-<div id="done" hidden><p id="doneT" role="status"></p><button class="line" id="dSave"><svg class="i"><use href="#save"/></svg>Simpan PDF</button><button class="line" id="dOpen">Buka di pembaca</button></div>
+<div id="done" hidden><p id="doneT" role="status"></p><button class="line" id="dSave"><svg class="i"><use href="#i-dl"/></svg>Simpan PDF</button><button class="line" id="dOpen">Buka di pembaca</button></div>
 </section>
 </div>
 </main>
 <input type="file" id="fRead" accept=".pdf,application/pdf" multiple hidden>
 <input type="file" id="fJoin" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.txt" multiple hidden>
 <div id="toast" role="status" hidden></div><div id="drop" hidden></div>
-<dialog id="pw"><form method="dialog"><h2>PDF ini dikunci</h2><p id="pwT"></p><input id="pwI" type="password" aria-label="Kata sandi PDF" autocomplete="off"><div><button value="no" formnovalidate type="button" id="pwN">Batal</button><button class="main" value="ok">Buka</button></div></form></dialog>
+<div id="menu" role="menu" hidden></div><div id="sheets"></div>
+<input type="file" id="fIns" accept=".pdf,application/pdf" multiple hidden>
 
 <script src="lib/pdf-lib.min.js"></script>
 <script type="module" src="app.js"></script>

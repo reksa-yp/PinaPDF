@@ -1,9 +1,9 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, protocol, session, shell } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, '..', 'renderer');
 const granted = new Set(); // hanya file yang dibuka pengguna yang boleh dibaca jendela
-let win = null, ready = false, waiting = [], lastSaved = null;
+let win = null, ready = false, waiting = [], lastSaved = null, dirty = 0;
 
 // PinaPDF.exe a.pdf              -> buka di pembaca
 // PinaPDF.exe --combine a.jpg    -> masukkan ke Gabung file
@@ -44,6 +44,7 @@ else {
       const file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(req.url).pathname)));
       return file.startsWith(ROOT + path.sep) ? net.fetch(pathToFileURL(file).href) : new Response('', { status: 404 });
     });
+    session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerEnabled(false); // jangan mengunduh kamus dari internet
     Menu.setApplicationMenu(null);
     win = new BrowserWindow({
       width: 1200, height: 800, minWidth: 480, minHeight: 420, show: false, backgroundColor: '#dededa',
@@ -51,6 +52,8 @@ else {
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false }
     });
     win.once('ready-to-show', () => win.show());
+    win.on('close', e => { if (dirty) { e.preventDefault(); win.webContents.send('close-request'); } });
+    win.webContents.on('render-process-gone', () => { dirty = 0; });
     win.on('closed', () => { win = null; });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', e => e.preventDefault());
@@ -69,11 +72,56 @@ function freeName(dir, name) { // Gabungan.pdf, Gabungan (2).pdf, ...
   for (let n = 2; fs.existsSync(out); n++) out = path.join(dir, `${base} (${n})${ext}`);
   return out;
 }
-ipcMain.handle('save', async (_e, name, bytes, source) => {
-  const dir = source && fs.existsSync(path.dirname(source)) ? path.dirname(source) : app.getPath('documents');
-  const r = await dialog.showSaveDialog(win, { defaultPath: freeName(dir, path.basename(name)), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+const KINDS = { pdf: 'PDF', png: 'Gambar PNG', docx: 'Dokumen Word', txt: 'Teks' };
+async function writeSafe(file, bytes) { // tulis ke file sementara dulu supaya file lama tidak rusak bila gagal di tengah jalan
+  const tmp = `${file}.${process.pid}.tmp`;
+  try { await fs.promises.writeFile(tmp, bytes); await fs.promises.rename(tmp, file); } catch (e) { await fs.promises.rm(tmp, { force: true }); throw e; }
+  lastSaved = file;
+}
+const near = source => source && fs.existsSync(path.dirname(source)) ? path.dirname(source) : app.getPath('documents');
+ipcMain.handle('saveAs', async (_e, name, bytes, source, extras = []) => {
+  const ext = path.extname(name).slice(1);
+  const r = await dialog.showSaveDialog(win, { defaultPath: freeName(near(source), path.basename(name)), filters: [{ name: KINDS[ext] || ext, extensions: [ext] }] });
   if (r.canceled || !r.filePath) return null;
-  await fs.promises.writeFile(r.filePath, bytes);
-  lastSaved = r.filePath; return path.basename(r.filePath);
+  await writeSafe(r.filePath, bytes); granted.add(r.filePath);
+  if (extras.length) { const dir = freeName(path.dirname(r.filePath), path.parse(r.filePath).name + ' - gambar'); fs.mkdirSync(dir); for (const x of extras) fs.writeFileSync(path.join(dir, path.basename(x.name)), x.bytes); }
+  if (ext === 'pdf') remember(r.filePath);
+  return { path: r.filePath, name: path.basename(r.filePath) };
 });
+ipcMain.handle('saveTo', async (_e, file, bytes) => {
+  if (!granted.has(file) || path.extname(file).toLowerCase() !== '.pdf') throw new Error('File tidak diizinkan');
+  await writeSafe(file, bytes);
+});
+ipcMain.handle('saveMany', async (_e, files, source) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Pilih folder', defaultPath: near(source), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return 0;
+  for (const f of files) await writeSafe(freeName(r.filePaths[0], path.basename(f.name)), f.bytes);
+  return files.length;
+});
+
+// Data aplikasi: catatan, tanda tangan, dan riwayat file yang pernah dibuka
+const dataFile = name => path.join(app.getPath('userData'), { notes: 'catatan.json', signature: 'tanda-tangan.txt', recent: 'riwayat.json' }[name]);
+const loadData = name => { try { return fs.readFileSync(dataFile(name), 'utf8'); } catch { return null; } };
+const recent = () => { try { return JSON.parse(loadData('recent')) || []; } catch { return []; } };
+function remember(file) { if (granted.has(file)) fs.writeFileSync(dataFile('recent'), JSON.stringify([file, ...recent().filter(f => f !== file)].slice(0, 500))); }
+ipcMain.handle('load', (_e, name) => ['notes', 'signature'].includes(name) ? loadData(name) : null);
+ipcMain.handle('store', async (_e, name, text) => {
+  if (!['notes', 'signature'].includes(name)) return;
+  const keep = lastSaved; if (text == null) await fs.promises.rm(dataFile(name), { force: true }); else await writeSafe(dataFile(name), text); lastSaved = keep;
+});
+ipcMain.on('grant', (_e, file) => { if (file) granted.add(file); }); // hanya dari File asli, lihat preload
+ipcMain.on('remember', (_e, file) => remember(file));
+ipcMain.handle('last', () => { const f = recent()[0]; return f && fs.existsSync(f) ? { path: f, name: path.basename(f) } : null; });
+ipcMain.handle('reopen', async (_e, file) => {
+  if (!granted.has(file) && !recent().includes(file)) return null;
+  try { const b = await fs.promises.readFile(file); granted.add(file); return b; } catch { return null; }
+});
+ipcMain.handle('copyImage', (_e, png) => clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(png))));
+ipcMain.handle('printers', () => win.webContents.getPrintersAsync());
+ipcMain.handle('print', (_e, o) => new Promise(done => win.webContents.print({
+  silent: true, printBackground: true, margins: { marginType: 'none' }, deviceName: String(o.deviceName), landscape: !!o.landscape, color: !!o.color,
+  copies: o.copies, duplexMode: o.duplexMode, pageSize: { width: o.paper[0], height: o.paper[1] }
+}, ok => done(ok))));
+ipcMain.on('dirty', (_e, n) => { dirty = n; });
+ipcMain.on('close-now', () => { dirty = 0; win.close(); });
 ipcMain.on('reveal', () => { if (lastSaved) shell.showItemInFolder(lastSaved); });
