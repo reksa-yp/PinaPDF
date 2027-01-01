@@ -119,7 +119,9 @@ try {
   // Catatan dari teks dan snapshot, ekspor ke Word
   await page.click('#bNotes'); await page.waitForTimeout(500);
   await page.evaluate(() => { const s = document.querySelector('.textLayer span'); getSelection().selectAllChildren(s); }); await page.click('#nTake'); await page.fill('dialog input', 'Topik uji'); await page.click('dialog .main'); await page.waitForSelector('#nlist .nb'); await page.waitForSelector('.nh', { state: 'attached' });
-  await page.locator('.th').nth(0).click(); await use('[data-tool=snap]'); await drag('.page >> nth=0', [20, 200], [220, 320]); await page.click('#menu button >> nth=2'); await page.waitForSelector('#nlist img'); await shot('catatan');
+  await page.locator('.th').nth(0).click(); await use('[data-tool=snap]'); await page.waitForTimeout(600);
+  for (let k = 0; k < 3 && !await page.locator('#menu button').count(); k++) { if (k) console.log('menu snapshot belum muncul:', await page.evaluate(() => { const r = document.querySelector('.page').getBoundingClientRect(), e = document.elementFromPoint(r.x + 20, r.y + 200); return JSON.stringify([r.x, r.y, r.width, e?.id, e?.className, e?.tagName]); })); await drag('.page >> nth=0', [20, 200], [220, 320]); await page.waitForTimeout(800); }
+  await page.click('#menu button >> nth=2'); await page.waitForSelector('#nlist img'); await shot('catatan');
   await page.click('#nExp'); await page.click('dialog .main'); await saved('Topik uji.docx tersimpan'); assert.equal(fs.readFileSync(at('Topik uji.docx')).subarray(0, 2).toString(), 'PK');
 
   // ---------- Edit ----------
