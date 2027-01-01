@@ -1,0 +1,15 @@
+{
+  "name": "pinapdf-donasi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": {
+    "bindings": {
+      "DB": { "description": "Database kecil untuk kode yang sudah dikonfirmasi. Biarkan seperti adanya." },
+      "SAWERIA_STREAM_KEY": { "description": "Stream key dari dashboard Saweria." },
+      "ADMIN_KEY": { "description": "Buat sendiri, minimal 12 karakter. Dipakai untuk masuk ke halaman /admin." }
+    }
+  }
+}

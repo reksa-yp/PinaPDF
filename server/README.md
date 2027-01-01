@@ -1,0 +1,24 @@
+# Konfirmasi donasi PinaPDF
+
+Program kecil untuk Cloudflare Workers (paket gratis). Saweria memberi tahu program ini setiap ada donasi, lalu PinaPDF mengecek apakah kode PC-nya sudah berdonasi.
+
+## Memasang
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/reksa-yp/PinaPDF/tree/main/server)
+
+1. Klik tombol di atas, masuk atau daftar di Cloudflare, lalu hubungkan GitHub.
+2. Isi `SAWERIA_STREAM_KEY` dengan stream key dari dashboard Saweria, dan `ADMIN_KEY` dengan kata sandi buatan sendiri (minimal 12 karakter). Jangan simpan keduanya di repository.
+3. Tunggu sampai selesai. Alamatnya berbentuk `https://pinapdf-donasi.NAMA.workers.dev`. Bila dibuka, muncul tulisan "Server donasi PinaPDF aktif."
+4. Di dashboard Saweria, isi webhook dengan `https://pinapdf-donasi.NAMA.workers.dev/saweria`.
+5. Kirim notifikasi uji dari Saweria. Buka alamat tadi ditambah `/admin`, masuk dengan `ADMIN_KEY`, dan pastikan notifikasinya muncul di daftar.
+6. Isi alamat itu di `electron/config.json` (`donationServer`), tanpa garis miring di akhir, lalu buat installer baru.
+
+Selama `donationServer` kosong, PinaPDF memakai tombol "Saya sudah donasi" tanpa pengecekan.
+
+## Donatur lupa menulis kode
+
+Donasinya muncul di `/admin`. Minta kode dari pop up PinaPDF miliknya, lalu isi di halaman itu.
+
+## Data yang disimpan
+
+Untuk donasi dengan kode: kode, waktu, dan nominal. Untuk donasi tanpa kode: nama, pesan, waktu, dan nominal, dihapus setelah 90 hari. Email tidak pernah disimpan.

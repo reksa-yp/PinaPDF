@@ -2,11 +2,19 @@
 import { tr, $, el, btn, toast, modal, menu, progress } from './ui.js';
 import { lang } from './i18n.js';
 const api = window.pinapdf; let donated = true; const idle = async () => { while (document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 700)); };
+let watch = 0; function thanks() { donated = true; clearInterval(watch); watch = 0; $('bSup').hidden = true; document.querySelector('dialog.sup')?.close(); toast(tr`Terima kasih atas dukungannya! Pesan ini tidak akan muncul lagi.`); }
+function waitDonation() { // setelah Saweria dibuka, cek tiap 6 detik selama 30 menit walau dialog sudah ditutup
+  const until = Date.now() + 30 * 60e3; clearInterval(watch); watch = setInterval(async () => { if (Date.now() > until) { clearInterval(watch); watch = 0; } else if (await api.donationCheck() && !donated) thanks(); }, 6000);
+}
 export async function support(auto) {
-  if (auto && donated) return; await idle(); const im = el('img'), logo = el('img'), head = el('div', 'hero'), q = el('div', 'qr'), link = btn('saweria.co/reksayp', () => api.saweria(), 'link'), p = el('p', 'small'); logo.src = 'img/pina.png'; logo.alt = ''; im.src = 'img/saweria-qr.png'; im.alt = tr`QR Saweria`; head.append(logo); q.append(im);
-  const [a, b] = tr`Pindai QR ini, atau buka ${'\u0000'}.`.split('\u0000'); p.append(a, link, b);
-  const r = await modal(tr`Aplikasi ini gratis`, [head, tr`PinaPDF bisa dipakai tanpa biaya. Kalau aplikasi ini membantu, dukung pengembangannya lewat Saweria. Nominalnya bebas.`, q, p, ...(donated ? [el('p', 'small ok', tr`Terima kasih, Anda sudah mendukung PinaPDF.`)] : [])], [[donated ? tr`Tutup` : tr`Nanti saja`, null], ...(donated ? [] : [[tr`Saya sudah donasi`, 'done']]), [tr`Buka Saweria`, () => { api.saweria(); }, 'main']], { cls: 'sup' });
-  if (r === 'done') { donated = true; $('bSup').hidden = true; await api.setting('donated', true); toast(tr`Terima kasih atas dukungannya! Pesan ini tidak akan muncul lagi.`); }
+  if (auto && donated) return; await idle(); const don = donated ? null : await api.donation(), im = el('img'), logo = el('img'), head = el('div', 'hero'), q = el('div', 'qr'), link = btn('saweria.co/reksayp', () => go(), 'link'), p = el('p', 'small'); logo.src = 'img/pina.png'; logo.alt = ''; im.src = 'img/saweria-qr.png'; im.alt = tr`QR Saweria`; head.append(logo); q.append(im);
+  const [a, b] = tr`Pindai QR ini, atau buka ${'\u0000'}.`.split('\u0000'); p.append(a, link, b); const extra = [], state = el('p', 'small state'); state.setAttribute('role', 'status');
+  const copy = async () => { await api.copyText(don.code); state.textContent = tr`Kode disalin. Tempel di kolom pesan Saweria.`; }, go = async () => { if (don) { await copy(); state.textContent = tr`Kode sudah disalin. Tempel di kolom pesan Saweria. Menunggu donasi Anda…`; waitDonation(); } api.saweria(); };
+  if (don) { const box = el('div', 'code'), c = el('b', '', don.code); box.append(c, btn(tr`Salin kode`, copy, 'line')); extra.push(el('p', 'small', tr`Tulis kode ini di kolom pesan saat berdonasi. Setelah donasi masuk, pop up ini hilang sendiri.`), box, state); }
+  if (donated) extra.push(el('p', 'small ok', tr`Terima kasih, Anda sudah mendukung PinaPDF.`));
+  const check = async () => { state.textContent = tr`Memeriksa donasi…`; const r = await api.donationCheck(); if (r) thanks(); else state.textContent = r === null ? tr`Tidak bisa memeriksa donasi. Cek koneksi internet.` : tr`Donasi dengan kode ini belum masuk. Coba lagi sebentar lagi.`; };
+  const r = await modal(tr`Aplikasi ini gratis`, [head, tr`PinaPDF bisa dipakai tanpa biaya. Kalau aplikasi ini membantu, dukung pengembangannya lewat Saweria. Nominalnya bebas.`, q, p, ...extra], [[donated ? tr`Tutup` : tr`Nanti saja`, null], ...(donated ? [] : [[tr`Saya sudah donasi`, don ? check : 'done']]), [tr`Buka Saweria`, go, 'main']], { cls: 'sup' });
+  if (r === 'done') { await api.setting('donated', true); thanks(); }
 }
 let busy = false, flushAll = async () => true; export const onInstall = f => { flushAll = f; };
 async function offer({ version, notes, current }) {
@@ -19,4 +27,4 @@ export async function checkUpdate() { toast(tr`Memeriksa update…`); const r = 
 api.onUpdate(offer);
 const LANGS = [['en', 'English'], ['id', 'Bahasa Indonesia']]; $('langT').textContent = lang.toUpperCase();
 export const languageMenu = canReload => { $('bLang').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4, LANGS.map(([k, n]) => [(k === lang ? '✓ ' : '') + n, async () => { if (k === lang) return; await api.setting('lang', k); canReload() ? api.reload() : toast(tr`Bahasa berubah setelah PinaPDF dibuka lagi.`); }])); }; };
-$('bSup').onclick = () => support(); api.settings().then(s => { donated = !!s.donated; $('bSup').hidden = donated; if (!donated && !s.updated) setTimeout(() => support(true), 900); });
+$('bSup').onclick = () => support(); api.settings().then(s => { donated = !!s.donated; $('bSup').hidden = donated; if (!donated) setTimeout(async () => { if (await api.donationCheck()) return thanks(); if (!s.updated) support(true); }, 900); }); // donatur yang memasang ulang dikenali dari kodenya

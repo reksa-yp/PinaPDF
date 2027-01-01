@@ -33,6 +33,14 @@ for (const step of ['pertama', 'kedua', 'sesudah donasi']) {
   else { await p.waitForSelector('.start'); await p.waitForTimeout(2000); assert.equal(await p.locator('dialog').count(), 0); assert.match(await p.innerText('body'), /What would you like to do/); await p.click('#bLang'); await p.click('#menu button:has-text("Bahasa Indonesia")'); const q = await a.waitForEvent('window'); await q.waitForSelector('.start'); assert.match(await q.innerText('.start'), /Mau mengerjakan apa/); }
   assert.deepEqual(bad, []); await a.evaluate(({ app }) => app.exit(0)).catch(() => {});
 }
+// Dengan server donasi: kode tampil, tombol tidak bisa dipakai sebelum donasi benar-benar masuk, lalu pop up hilang sendiri.
+{
+  const { server, donate } = await import('./donation-server.mjs'); const { url, close } = await server(); fs.mkdirSync(at('profil-donasi')); const env = { ...process.env, PINAPDF_DONATION: url }, open = () => _electron.launch({ executablePath: electron, env, args: ['.', ...flags, '--user-data-dir=' + at('profil-donasi')] });
+  let a = await open(), p = await a.firstWindow(); await p.waitForSelector('dialog.sup .code'); await a.evaluate(({ ipcMain }) => { ipcMain.removeAllListeners('saweria'); }); const code = await p.innerText('.sup .code b'); assert.match(code, /^PINA-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  await p.click('dialog .acts button:has-text("I have donated")'); await p.waitForFunction(() => document.querySelector('.state').textContent.includes('No donation')); await p.click('dialog .main'); await p.waitForFunction(() => document.querySelector('.state').textContent.includes('Waiting')); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'donasi.png') });
+  assert.equal(await donate(url, 'Semangat! ' + code.toLowerCase().replaceAll('-', ' '), 'kunci-salah'), 403); assert.equal(await p.locator('dialog.sup').count(), 1); assert.equal(await donate(url, 'Semangat! ' + code.toLowerCase().replaceAll('-', ' ')), 200);
+  await p.waitForFunction(() => !document.querySelector('dialog'), null, { timeout: 15000 }); await a.evaluate(({ app }) => app.exit(0)).catch(() => {}); a = await open(); p = await a.firstWindow(); await p.waitForSelector('.start'); await p.waitForTimeout(2500); assert.equal(await p.locator('dialog').count(), 0); await a.evaluate(({ app }) => app.exit(0)).catch(() => {}); close();
+}
 const app = await _electron.launch({ executablePath: electron, args: ['.', ...flags, at('dok.pdf')] });
 try {
   const page = await app.firstWindow(), errors = [];

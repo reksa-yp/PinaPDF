@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, protocol, session, shell } = require('electron');
 const { execFileSync, execFile } = require('node:child_process');
+const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, '..', 'renderer');
@@ -123,9 +124,23 @@ function readLang() {
   if (onWin()) try { const m = execFileSync('reg', ['query', REG, '/v', 'Language'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).match(/REG_SZ\s+(\w+)/); if (m) return m[1] === 'id' ? 'id' : 'en'; } catch { /* belum ada */ }
   return settings().lang === 'id' ? 'id' : 'en';
 }
+// Donasi dikonfirmasi lewat server kecil (folder server/). Kode dibuat dari ID mesin yang sudah di-hash, jadi tetap sama setelah pasang ulang.
+const DONATION = (!app.isPackaged && process.env.PINAPDF_DONATION) || require('./config.json').donationServer;
+function donationCode() {
+  const s = settings(); if (s.code) return s.code; let seed = randomUUID();
+  if (process.platform === 'win32') try { const m = execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid', '/reg:64'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).match(/REG_SZ\s+(\S+)/); if (m) seed = m[1]; } catch { /* pakai acak */ }
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = [...createHash('sha256').update('PinaPDF donasi ' + seed).digest()].slice(0, 8).map(b => abc[b % 32]).join(''), code = `PINA-${c.slice(0, 4)}-${c.slice(4)}`;
+  fs.writeFileSync(dataFile('settings'), JSON.stringify({ ...s, code })); return code;
+}
+ipcMain.handle('donation', () => DONATION ? { code: donationCode() } : null);
+ipcMain.handle('donationCheck', async () => { // true, false, atau null bila server tidak bisa dihubungi
+  if (!DONATION) return null;
+  try { const r = await net.fetch(`${DONATION}/cek?kode=${donationCode()}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const ok = (await r.json()).ok === true; if (ok && !settings().donated) fs.writeFileSync(dataFile('settings'), JSON.stringify({ ...settings(), donated: true })); return ok; } catch { return null; }
+});
+ipcMain.handle('copyText', (_e, t) => clipboard.writeText(String(t).slice(0, 200)));
 ipcMain.handle('settings', () => ({ donated: !!settings().donated, updated: process.argv.includes('--updated') }));
 ipcMain.handle('setting', async (_e, key, value) => {
-  if (!['lang', 'donated'].includes(key)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
+  if (key !== 'lang' && (key !== 'donated' || DONATION)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
   if (key === 'lang') { lang = value === 'id' ? 'id' : 'en'; if (onWin()) { execFile('reg', ['add', REG, '/v', 'Language', '/d', lang, '/f'], { windowsHide: true }, () => {}); execFile('reg', ['query', VERB], { windowsHide: true }, e => { if (!e) execFile('reg', ['add', VERB, '/ve', '/d', say('Combine dengan PinaPDF', 'Combine with PinaPDF'), '/f'], { windowsHide: true }, () => {}); }); } }
 });
 ipcMain.on('reload', () => { ready = false; const o = win; createWindow(); o.destroy(); });
