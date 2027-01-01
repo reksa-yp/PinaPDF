@@ -28,8 +28,6 @@ function deliver(req) {
   ready ? win.webContents.send('files', req) : waiting.push(req);
 }
 
-// Di sebagian driver kartu grafis, jendela tampil hitam. Aplikasi ini cukup digambar oleh CPU.
-app.disableHardwareAcceleration();
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 const first = request(process.argv);
 if (!app.requestSingleInstanceLock(first)) app.quit();

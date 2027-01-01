@@ -75,6 +75,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #fbar{display:flex;align-items:center;gap:4px;padding:6px 12px;border-bottom:1px solid var(--line);flex:none}
 #q{flex:1;max-width:320px}#fn{font-size:14px;color:var(--mute);padding:0 8px;white-space:nowrap}
 .work{flex:1;min-height:0;display:flex;position:relative;background:var(--desk)}
+/* Kanvas pengukur huruf yang ditambahkan PDF.js ke body. Tanpa ini, ia tampil sebagai kotak hitam pada PDF yang isinya gambar saja. */
+.hiddenCanvasElement{display:none}
 .sp{flex:1}
 .empty{margin:auto;text-align:center;padding:60px 24px;max-width:440px}.empty h2{margin:0 0 8px;font-size:24px}.empty p{margin:0 0 18px;color:var(--mute)}.empty br+button{margin-top:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tools{display:flex;flex-wrap:wrap;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);flex:none;align-items:stretch}

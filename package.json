@@ -1,7 +1,7 @@
 {
   "name": "pinapdf",
   "productName": "PinaPDF",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Pembaca PDF dan penggabung file menjadi satu PDF untuk Windows",
   "author": "reksa-yp",
   "private": true,

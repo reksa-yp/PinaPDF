@@ -16,6 +16,15 @@ const list = (name, files) => { fs.writeFileSync(at(name), files.map(at).join('\
 const flags = process.platform === 'linux' ? ['--no-sandbox'] : [];
 
 const data = '--user-data-dir=' + at('profil'); flags.push(data);
+// Gabung gambar saja, lalu buka di pembaca: area baca harus tampil penuh dan gambarnya terlihat.
+{
+  const a = await _electron.launch({ executablePath: electron, args: ['.', ...flags, '--user-data-dir=' + at('profil-gambar'), '--combine', at('foto1.png'), at('foto2.png')] }), p = await a.firstWindow();
+  await p.waitForFunction(() => document.querySelectorAll('.row').length === 2); await p.click('#go'); await p.waitForSelector('#done:not([hidden])'); await p.click('#dOpen');
+  await p.waitForFunction(() => document.querySelector('.page .textLayer')); await p.waitForTimeout(1000);
+  const r = await p.evaluate(() => { const b = document.querySelector('#pages').getBoundingClientRect(), f = document.querySelector('.foot').getBoundingClientRect(); return { tinggi: b.height / innerHeight, bawah: Math.round(f.bottom) - innerHeight, atas: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('#pages')?.id }; });
+  await a.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  assert.ok(r.tinggi > .4, `area baca terjepit: ${r.tinggi}`); assert.equal(r.bawah, 0); assert.equal(r.atas, 'pages');
+}
 const app = await _electron.launch({ executablePath: electron, args: ['.', ...flags, at('dok.pdf')] });
 try {
   const page = await app.firstWindow(), errors = [];
@@ -24,9 +33,6 @@ try {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.waitForFunction(() => document.querySelectorAll('.page canvas').length > 0);
   assert.equal(await page.innerText('#pn'), '/ 3'); assert.equal(await page.title(), 'dok.pdf - PinaPDF');
-
-  // Tanpa GPU: mencegah jendela hitam pada driver grafis yang bermasalah.
-  assert.match(await app.evaluate(({ app }) => app.getGPUFeatureStatus().gpu_compositing), /^disabled/);
 
   // Instance kedua menyerahkan daftar ke jendela yang sudah terbuka, lalu keluar sendiri.
   const l = list('pinapdf-1.list', ['foto10.png', 'dok.pdf', 'foto2.png', 'catatan.txt', 'foto1.png', 'foto é 3.png']);
