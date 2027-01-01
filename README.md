@@ -21,7 +21,7 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 | File | For |
 | --- | --- |
 | `PinaPDF-Setup-x.y.z.exe` | Windows 10 and 11, 64-bit |
-| `PinaPDF-Setup-Win7-x.y.z.exe` | Windows 7, 8 and older PCs, 32-bit or 64-bit |
+| `PinaPDF-Setup-Win7-x.y.z.exe` | Windows 7 and 8 (32-bit or 64-bit), and 32-bit Windows 10 |
 
 The Windows 7 version has the same features but runs on Electron 22, the last version that supports Windows 7. That engine no longer gets security fixes, so only open PDFs you trust with it.
 
