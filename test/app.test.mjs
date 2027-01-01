@@ -4,7 +4,7 @@ import electron from 'electron';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pinapdf-test ')), at = n => path.join(dir, n);
 const pdf = async n => { const d = await PDFDocument.create(); for (let i = 0; i < n; i++) d.addPage([300, 400]).drawText('Halaman ' + (i + 1), { x: 60, y: 30 }); return d.save(); };
@@ -100,6 +100,23 @@ try {
   await page.evaluate(() => { const s = document.querySelector('.textLayer span'); getSelection().selectAllChildren(s); }); await page.click('#nTake'); await page.fill('dialog input', 'Topik uji'); await page.click('dialog .main'); await page.waitForSelector('#nlist .nb'); await page.waitForSelector('.nh', { state: 'attached' });
   await page.locator('.th').nth(0).click(); await page.click('[data-tool=snap]'); await drag('.page >> nth=0', [20, 200], [220, 320]); await page.click('#menu button >> nth=2'); await page.waitForSelector('#nlist img'); await shot('catatan');
   await page.click('#nExp'); await page.click('dialog .main'); await saved('Topik uji.docx tersimpan'); assert.equal(fs.readFileSync(at('Topik uji.docx')).subarray(0, 2).toString(), 'PK');
+
+  // ---------- Edit ----------
+  const ex = await PDFDocument.create(), fb = await ex.embedFont('Times-Bold'), ep = ex.addPage([500, 600]); ep.drawRectangle({ x: 0, y: 480, width: 500, height: 60, color: rgb(.1, .3, .7) });
+  ep.drawText('Harga Lama 1.000', { x: 50, y: 500, size: 24, font: fb, color: rgb(1, 1, 0) }); ep.drawText('Baris biasa', { x: 50, y: 400, size: 14 }); fs.writeFileSync(at('edit.pdf'), await ex.save());
+  spawnSync(electron, ['.', ...flags, at('edit.pdf')], { timeout: 30000 }); await page.waitForFunction(() => document.title.startsWith('edit.pdf') && document.querySelector('.textLayer span')); await page.waitForTimeout(400);
+  await page.click('[data-tool=edit]'); await page.waitForTimeout(300); const sc = (await page.locator('.page').first().boundingBox()).width / 500, pt = (x, y) => ({ position: { x: x * sc, y: (600 - y) * sc } }), pg1 = page.locator('.page').first();
+  await pg1.hover(pt(90, 506)); await page.waitForSelector('.hov'); await pg1.click(pt(90, 506)); await page.waitForSelector('.ted'); await shot('edit-teks');
+  assert.equal(await page.inputValue('.ted'), 'Harga Lama 1.000'); assert.match(await page.evaluate(() => document.querySelector('.ted').style.cssText), /bold.*Times.*color: rgb\(255, 255, 0\).*background: rgb\(2[56], 7[67], 17[89]\)/s);
+  await page.fill('.ted', 'Harga Baru 2.500'); await page.keyboard.press('Escape'); await page.waitForFunction(() => document.title.startsWith('* ')); await page.waitForSelector('.sel1');
+  await pg1.click(pt(80, 404)); await page.waitForSelector('.ted'); await page.keyboard.press('Escape'); // tanpa perubahan: tidak ada langkah urungkan baru
+  await page.click('#bUndo'); assert.equal((await page.title()).startsWith('*'), false); await page.click('#bRedo');
+  await page.click('#strip button:has-text("Tambah teks")'); await pg1.click(pt(60, 330)); await page.keyboard.type('Teks baru'); await page.keyboard.press('Enter'); await page.keyboard.type('baris dua'); await page.click('#strip .bi.b'); await page.keyboard.press('Control+s'); await page.waitForFunction(() => !document.title.startsWith('*'));
+  const words = await text('edit.pdf'); assert.doesNotMatch(words[0], /Lama|1\.000/); assert.match(words[0], /Baris biasa/); assert.match(words[0], /Harga Baru 2\.500.*Teks baru.*baris dua/s);
+  await page.screenshot({ path: at('besar.png') }); await page.setInputFiles('#fImg', at('besar.png')); await page.waitForSelector('.sel1 .hd'); await page.waitForTimeout(300); const b0 = await page.locator('.sel1').boundingBox(); const h0 = await page.locator('.hd').boundingBox(); await page.mouse.move(h0.x + 7, h0.y + 7); await page.mouse.down(); await page.mouse.move(h0.x - 60, h0.y - 60, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(200); assert.ok((await page.locator('.sel1').boundingBox()).width < b0.width - 30);
+  await page.click('#strip button:has-text("Kotak")'); await drag('.page >> nth=0', [300 * sc, 250 * sc], [420 * sc, 300 * sc]); await page.click('#strip button:has-text("Garis")'); await drag('.page >> nth=0', [300 * sc, 320 * sc], [450 * sc, 320 * sc]); await page.click('#strip button:has-text("Penutup")'); await drag('.page >> nth=0', [40 * sc, 180 * sc], [160 * sc, 210 * sc]); await page.waitForTimeout(200); await shot('edit-bentuk');
+  const n0 = await ink(); await page.keyboard.press('Delete'); await page.waitForTimeout(200); assert.ok(await ink() < n0); await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+s'); await page.waitForFunction(() => !document.title.startsWith('*')); if (process.env.SHOTS) fs.copyFileSync(at('edit.pdf'), path.join(process.env.SHOTS, 'edit.pdf')); await page.keyboard.press('Control+w'); await page.waitForFunction(() => document.title.startsWith('dok (rata)'));
 
   // Cetak: pratinjau, lalu tata letak lembar diperiksa lewat PDF
   await app.evaluate(({ ipcMain, BrowserWindow }, out) => {

@@ -5,14 +5,15 @@ import { renderPage, rotation, sigBox, image, toBlob, blobBytes } from './core.j
 const box = $('pages'), opt = { pen: { c: '#1a1a19', w: 1.5 }, mark: { c: '#ffd400', w: 14 }, erase: { w: 12 }, ...pref.get('tools', {}) };
 const SET = { pen: { c: ['#1a1a19', '#1557d6', '#d7261e', '#0a8a3a'], w: [[.8, 'Tipis'], [1.5, 'Sedang'], [3, 'Tebal']] }, mark: { c: ['#ffd400', '#5be36a', '#5cc8ff', '#ff8ac4'], w: [[8, 'Tipis'], [14, 'Sedang'], [22, 'Tebal']] }, erase: { w: [[5, 'Kecil'], [12, 'Sedang'], [24, 'Besar']] } };
 const NAMES = { '#1a1a19': 'Hitam', '#1557d6': 'Biru', '#d7261e': 'Merah', '#0a8a3a': 'Hijau', '#ffd400': 'Kuning', '#5be36a': 'Hijau', '#5cc8ff': 'Biru', '#ff8ac4': 'Merah muda' };
-export let tool = 'text', sig = null; export const snap = { note: null }; // note: fungsi dari notes.js
+export let tool = 'text', sig = null; export const extra = { active: t => tool === t };
+export const snap = { note: null }; // note: fungsi dari notes.js
 window.pinapdf.load('signature').then(async s => { if (s) { await image(s); sig = s; strip(); } });
 
-export function setTool(t) { if (t !== 'text' && t !== 'snap' && !editable()) return; tool = t; box.dataset.tool = t; for (const b of document.querySelectorAll('[data-tool]')) if (b !== box) b.setAttribute('aria-pressed', b.dataset.tool === t); strip(); }
+export function setTool(t) { if (t !== 'text' && t !== 'snap' && !editable()) return; if (tool === 'edit' && t !== 'edit') extra.edit.leave(); tool = t; box.dataset.tool = t; for (const b of document.querySelectorAll('[data-tool]')) if (b !== box) b.setAttribute('aria-pressed', b.dataset.tool === t); strip(); }
 for (const b of document.querySelectorAll('button[data-tool]')) b.onclick = () => setTool(tool === b.dataset.tool ? 'text' : b.dataset.tool);
 on.show.push(d => { if (!d || tool !== 'text') setTool('text'); });
-function strip() { // baris pilihan warna dan ukuran
-  const s = $('strip'), o = SET[tool]; s.hidden = !o && tool !== 'sign' && tool !== 'snap'; s.replaceChildren(); if (s.hidden) return;
+export function strip() { // baris pilihan warna dan ukuran
+  const s = $('strip'), o = SET[tool]; s.hidden = !o && tool !== 'sign' && tool !== 'snap' && tool !== 'edit'; s.replaceChildren(); if (s.hidden) return; if (tool === 'edit') return extra.edit.strip(s);
   const put = (k, v) => { opt[tool] = { ...opt[tool], [k]: v }; pref.set('tools', opt); strip(); };
   for (const c of o?.c || []) { const b = btn(null, () => put('c', c), 'sw'); b.style.setProperty('--c', c); b.title = NAMES[c]; b.setAttribute('aria-label', NAMES[c]); b.setAttribute('aria-pressed', opt[tool].c === c); s.append(b); }
   for (const [w, t] of o?.w || []) { const b = btn(t, () => put('w', w)); b.setAttribute('aria-pressed', opt[tool].w === w); s.append(b); }
@@ -42,13 +43,14 @@ const inv = (v, x, y) => v.convertToPdfPoint(x, y);
 function hitSig(P, x, y) { // x, y koordinat PDF
   return P.ann.findLastIndex(a => { if (a.t !== 'sig') return false; const r = -a.ang * Math.PI / 180, dx = x - a.x, dy = y - a.y, u = dx * Math.cos(r) - dy * Math.sin(r), w = dx * Math.sin(r) + dy * Math.cos(r); return u >= 0 && u <= a.w && w >= 0 && w <= a.h; });
 }
-function touches(a, x, y, r) {
+export function touches(a, x, y, r) {
   if (a.t !== 'ink') return false; const p = a.pts, lim = (r + a.w / 2) ** 2;
   for (let k = 0; k < p.length; k += 2) { const ax = p[k], ay = p[k + 1], bx = p[k + 2] ?? ax, by = p[k + 3] ?? ay, l = (bx - ax) ** 2 + (by - ay) ** 2, t = l ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)) : 0; if ((ax + t * (bx - ax) - x) ** 2 + (ay + t * (by - ay) - y) ** 2 <= lim) return true; } return false;
 }
 box.addEventListener('pointerdown', e => {
-  const pg = e.target.closest('.page'), d = S.cur; if (!pg || !pg.drawn || e.button || tool === 'text') return; e.preventDefault();
+  const pg = e.target.closest('.page'), d = S.cur; if (!pg || !pg.drawn || e.button || tool === 'text' || e.target.closest('.ted')) return; e.preventDefault();
   const i = +pg.dataset.i, P = d.pages[i], v = viewOf(pg), r0 = pg.getBoundingClientRect(), at = ev => { const r = pg.getBoundingClientRect(); return [Math.max(0, Math.min(r.width, ev.clientX - r.left)), Math.max(0, Math.min(r.height, ev.clientY - r.top))]; }, [sx, sy] = at(e), [px, py] = inv(v, sx, sy);
+  if (tool === 'edit') return extra.edit.down(e, pg, i, v, at);
   let move, up; const put = ann => { if (d === S.cur && d.pages[i] === P) setPage(d, i, { ann }); };
   if (tool === 'pen' || tool === 'mark') {
     const a = { id: uid(), t: 'ink', c: opt[tool].c, w: opt[tool].w, a: tool === 'mark' ? .4 : 1, pts: [px, py, px, py] };
@@ -73,11 +75,15 @@ box.addEventListener('pointerdown', e => {
       menu(ev.clientX, ev.clientY, [['Salin gambar', acts.copy], ['Simpan sebagai PNG', acts.save], ['Tambah ke catatan', async () => snap.note({ type: 'img', img: (await shot()).toDataURL('image/png'), w: q[2] / v.scale, h: q[3] / v.scale, rects: [rect], page: i + 1 })]]);
     };
   }
-  if (!move) return; box.setPointerCapture(e.pointerId); const end = ev => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', end); box.removeEventListener('pointercancel', stop); up(ev); }, stop = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', end); box.removeEventListener('pointercancel', stop); paint(pg); };
-  box.addEventListener('pointermove', move); box.addEventListener('pointerup', end); box.addEventListener('pointercancel', stop);
+  if (move) dragOn(e, pg, move, up);
 });
+export function dragOn(e, pg, move, up) {
+  box.setPointerCapture(e.pointerId); const end = ev => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', end); box.removeEventListener('pointercancel', stop); up(ev); }, stop = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', end); box.removeEventListener('pointercancel', stop); paint(pg); };
+  box.addEventListener('pointermove', move); box.addEventListener('pointerup', end); box.addEventListener('pointercancel', stop);
+}
 let last = null, lastCopy = null; export const clearSnap = () => { last?.remove(); last = lastCopy = null; }; export const copySnap = () => lastCopy && last?.isConnected ? (lastCopy(), true) : false;
 box.addEventListener('pointerdown', clearSnap, true);
+box.addEventListener('mousedown', e => { if (tool !== 'text' && !e.target.closest('.ted') && e.target.closest('.page')) e.preventDefault(); }); // fokus jangan direbut dari kotak ketik
 box.addEventListener('contextmenu', e => {
   const pg = e.target.closest('.page'); if (!pg?.drawn) return; const d = S.cur, i = +pg.dataset.i, P = d.pages[i], v = viewOf(pg), r = pg.getBoundingClientRect(), h = hitSig(P, ...inv(v, e.clientX - r.left, e.clientY - r.top)); e.preventDefault();
   if (h >= 0) { const a = P.ann[h], size = k => () => { const [x, y] = sigBox(a)[3], t = { ...a, w: a.w * k, h: a.h * k }, n = sigBox(t)[3]; setPage(d, i, { ann: P.ann.with(h, { ...t, x: t.x + x - n[0], y: t.y + y - n[1] }) }); }; return menu(e.clientX, e.clientY, [['Perkecil 25%', size(.75)], ['Perbesar 25%', size(1.25)], ['Perbesar 2 kali', size(2)], null, ['Hapus tanda tangan', () => setPage(d, i, { ann: P.ann.toSpliced(h, 1) })]]); }

@@ -53,6 +53,12 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></symbol>
 <symbol id="i-ins" viewBox="0 0 24 24"><path d="M6 3h8l4 4v4M6 3v18h6M18 14v7M14.500 17.500h7"/></symbol>
 <symbol id="i-rotl" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 3v5h5"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 5h9M8.500 5v13M6 18h5M13 18l1-3.500 5-5 2.500 2.500-5 5z"/></symbol>
+<symbol id="i-addt" viewBox="0 0 24 24"><path d="M4 5h10M9 5v14M17 13v8M13 17h8"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/><circle cx="16" cy="9" r="1.500"/></symbol>
+<symbol id="i-cover" viewBox="0 0 24 24"><path d="M4 7h16v10H4z" fill="currentColor"/></symbol>
+<symbol id="i-rect" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/></symbol>
+<symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19 19 5"/></symbol>
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17h.01"/></symbol>
 </svg>
 
@@ -98,10 +104,14 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #pages{flex:1;overflow:auto;padding:20px;position:relative}
 .page{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 1px 5px #0005;overflow:hidden}
 .page canvas{position:absolute;inset:0;width:100%;height:100%}.page .ov{pointer-events:none}
-.marks{position:absolute;inset:0;pointer-events:none}.nh{position:absolute;background:var(--c);opacity:.38}.nh.box{background:none;border:3px solid var(--c);opacity:.9}.nh.hot{opacity:.7;outline:2px solid #0008}
+.marks{position:absolute;inset:0;pointer-events:none;z-index:1}.textLayer{z-index:2}.nh{position:absolute;background:var(--c);opacity:.38}.nh.box{background:none;border:3px solid var(--c);opacity:.9}.nh.hot{opacity:.7;outline:2px solid #0008}
+#strip hr{width:1px;height:28px;border:0;background:var(--line);margin:0 2px}#strip{gap:3px}#strip button:not(.sw,.ic,.bi){padding:0 9px;gap:6px}#strip .sw{width:34px}#strip select{width:140px}#strip .num{width:72px}#strip .bi{width:40px;padding:0;font-family:Georgia,serif}#strip .b{font-weight:700}#strip .i{font-style:italic}#strip svg.i{width:18px;height:18px}#strip input[type=color]{width:44px;padding:4px}
+.ted{position:absolute;z-index:3;margin:0;padding:0;border:0;min-height:0;border-radius:0;resize:none;overflow:hidden;white-space:pre;transform-origin:0 0;outline:2px solid #1a73e8;outline-offset:2px}
+.sel1,.hov{position:absolute;transform-origin:0 0;pointer-events:none}.sel1{outline:2px solid #1a73e8;outline-offset:2px}.hov{outline:1px dashed #1a73e8;background:#1a73e81a}
+.hd{position:absolute;right:-9px;bottom:-9px;width:14px;height:14px;background:#fff;border:2px solid #1a73e8;border-radius:50%;pointer-events:auto;cursor:nwse-resize}
 .rubber{position:absolute;border:2px dashed #d7261e;background:#d7261e18;pointer-events:none}
 #pages:not([data-tool=text]) .page{touch-action:none;user-select:none}#pages:not([data-tool=text]) .textLayer{pointer-events:none}
-#pages[data-tool=pen] .page,#pages[data-tool=mark] .page,#pages[data-tool=snap] .page{cursor:crosshair}#pages[data-tool=erase] .page{cursor:cell}#pages[data-tool=sign] .page{cursor:copy}
+#pages[data-tool=pen] .page,#pages[data-tool=mark] .page,#pages[data-tool=snap] .page{cursor:crosshair}#pages[data-tool=erase] .page{cursor:cell}#pages[data-tool=edit] .page{cursor:default}#pages[data-tool=sign] .page{cursor:copy}
 .foot{display:flex;align-items:center;gap:4px;padding:3px 12px;border-top:1px solid var(--line);flex:none;flex-wrap:wrap}.foot hr{width:1px;height:24px;border:0;background:var(--line);margin:0 6px}
 #fname{flex:1;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pg{width:56px;text-align:center}#zoom{width:152px}
 #notes{width:320px;flex:none;display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line)}
@@ -110,6 +120,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .nb{display:flex!important;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;width:100%;padding:6px 8px;gap:4px;overflow-wrap:anywhere}.nb span{background:color-mix(in srgb,var(--c) 32%,transparent);padding:1px 4px}.nb img{max-width:100%;max-height:180px;border:3px solid var(--c);background:#fff}.nb small{color:var(--mute);font-size:13px}.na{display:flex;justify-content:space-between}.na button{font-size:14px;min-height:34px}
 .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;text-align:initial}
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}.textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}.textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
 .textLayer span.w{display:block}
 .textLayer span.markedContent{top:0;height:0}
 .textLayer mark{background:#ffe60080;color:transparent}.textLayer mark.cur{background:#ff7a0099}
@@ -135,6 +146,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <button id="bRedo" data-doc title="Ulangi (Ctrl Y)"><svg class="i"><use href="#i-redo"/></svg>Ulangi</button>
 <hr>
 <button data-doc data-tool="text" aria-pressed="true" title="Blok dan salin teks (Esc)"><svg class="i"><use href="#i-text"/></svg>Pilih teks</button>
+<button data-doc data-tool="edit" aria-pressed="false" title="Ubah atau tambah teks, gambar, dan bentuk"><svg class="i"><use href="#i-edit"/></svg>Edit</button>
 <button data-doc data-tool="snap" aria-pressed="false" title="Ambil gambar dari halaman"><svg class="i"><use href="#i-snap"/></svg>Snapshot</button>
 <button data-doc data-tool="pen" aria-pressed="false" title="Menulis di halaman"><svg class="i"><use href="#i-pen"/></svg>Pena</button>
 <button data-doc data-tool="mark" aria-pressed="false" title="Menyorot teks"><svg class="i"><use href="#i-mark"/></svg>Stabilo</button>
@@ -223,6 +235,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0}dt{font-wei
 <input type="file" id="fJoin" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.txt" multiple hidden>
 <div id="toast" role="status" hidden></div><div id="drop" hidden></div>
 <div id="menu" role="menu" hidden></div><div id="sheets"></div>
+<input type="file" id="fImg" accept=".png,.jpg,.jpeg,.webp,.bmp,.gif" hidden>
 <input type="file" id="fIns" accept=".pdf,application/pdf" multiple hidden>
 
 <script src="lib/pdf-lib.min.js"></script>

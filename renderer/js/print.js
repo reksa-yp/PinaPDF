@@ -1,6 +1,6 @@
 // Cetak: pilih halaman, tata letak, dan printer, dengan pratinjau.
 import { $, el, iconBtn, toast, modal, field, select, check, ranges, pref, progress } from './ui.js';
-import { S } from './reader.js';
+import { S, on } from './reader.js';
 import { renderPage, viewport, toBlob } from './core.js';
 const MM = 72 / 25.4, PAPER = { A4: [210, 297], F4: [215, 330], A3: [297, 420], A5: [148, 210], Letter: [215.9, 279.4], Legal: [215.9, 355.6] }, GRID = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3], 9: [3, 3], 16: [4, 4] };
 function plan(o, pages) { // lembar = [{w,h,cells:[{P,x,y,w,h}]}] dalam titik
@@ -16,7 +16,7 @@ async function sheet(s, k, o) {
   for (const q of s.cells) { const im = await renderPage(q.P, q.s * k); g.drawImage(im, q.x * k, q.y * k, q.w * k, q.h * k); im.width = 0; if (o.border) { g.strokeStyle = '#000'; g.lineWidth = k * .6; g.strokeRect(q.x * k, q.y * k, q.w * k, q.h * k); } } return c;
 }
 export async function print() {
-  const d = S.cur; if (!d) return; if (d.pages.some(P => !P.src.canPrint)) return toast('Pemilik PDF ini tidak mengizinkan pencetakan.');
+  const d = S.cur; if (!d) return; on.flush.forEach(f => f()); if (d.pages.some(P => !P.src.canPrint)) return toast('Pemilik PDF ini tidak mengizinkan pencetakan.');
   const printers = await window.pinapdf.printers(), P0 = pref.get('print', {}), sel = d.sel.size;
   const f = { dev: select(printers.length ? printers.map(p => [p.name, p.displayName]) : [['', 'Tidak ada printer']], printers.some(p => p.name === P0.dev) ? P0.dev : printers.find(p => p.isDefault)?.name), scope: select([['all', `Semua (${d.pages.length} halaman)`], ['cur', `Halaman ini (${d.page})`], ...(sel ? [['sel', `Terpilih (${sel} halaman)`]] : []), ['some', 'Halaman tertentu']], sel ? 'sel' : 'all'), range: el('input'), paper: select(Object.keys(PAPER).map(k => [k, k]), P0.paper || 'A4'), dir: select([['auto', 'Otomatis'], ['port', 'Tegak'], ['land', 'Mendatar']], 'auto'), per: select([1, 2, 4, 6, 9, 16].map(n => [n, n + ' halaman']), 1), margin: select([[0, 'Tanpa margin'], [5, '5 mm'], [10, '10 mm'], [20, '20 mm']], P0.margin ?? 5), duplex: select([['simplex', 'Satu sisi'], ['longEdge', 'Bolak-balik, sisi panjang'], ['shortEdge', 'Bolak-balik, sisi pendek']], P0.duplex || 'simplex'), copies: el('input') };
   f.range.placeholder = '1-3, 5'; f.copies.type = 'number'; f.copies.min = 1; f.copies.max = 99; f.copies.value = 1; const gray = check('Hitam putih', P0.gray || false), border = check('Garis tepi halaman', false), rangeF = field('Nomor halaman', f.range), pv = el('div', 'pv'), pt = el('span'), nav = el('div', 'bar2'); let at = 0, job = 0, sheets = [], sent = null;

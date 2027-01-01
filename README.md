@@ -7,6 +7,7 @@ Aplikasi Windows untuk membaca PDF dan menggabungkan beberapa file menjadi satu 
 - **Baca PDF:** tab, thumbnail, zoom (Ctrl + roda mouse), cari teks, penanda halaman terakhir, PDF berkata sandi.
 - **Kelola halaman:** pilih beberapa thumbnail, susun dengan menyeret, putar, hapus, potong, salin, tempel, gandakan, sisipkan PDF lain, urungkan dan ulangi.
 - **Pisah:** tandai titik potong di antara thumbnail, lalu simpan menjadi beberapa PDF.
+- **Edit:** klik teks yang ada untuk mengubahnya, tambah teks, gambar, kotak, garis, dan penutup. Teks lama dihapus dari isi PDF saat disimpan.
 - **Coretan:** pena, stabilo, penghapus, dan tanda tangan (ditulis atau dari foto).
 - **OCR:** mengenali teks Indonesia dan Inggris pada hasil scan, tanpa internet.
 - **Ratakan:** menyimpan salinan yang halamannya sudah menjadi gambar.
@@ -18,6 +19,8 @@ Aplikasi Windows untuk membaca PDF dan menggabungkan beberapa file menjadi satu 
 ## Batasan
 
 - PDF yang dikunci hanya bisa dibaca, tidak bisa diubah atau digabung.
+- Edit teks bekerja per baris dan memakai Arial, Times New Roman, atau Courier New yang lebarnya disesuaikan dengan font asli. Huruf non-Latin belum didukung.
+- Penutup menghapus teks di bawahnya, tetapi tidak menghapus gambar di bawahnya. Untuk hasil scan, pakai Ratakan sesudahnya.
 - Setelah PDF disimpan, ditutup, dan dibuka lagi, coretan dan tanda tangan sudah menyatu dengan halaman dan tidak bisa dihapus dengan Penghapus.
 - Bila halaman disusun ulang, dihapus, atau digabung, daftar isi (outline) dan formulir isian PDF asal tidak ikut.
 - Tanda tangan berupa gambar, bukan tanda tangan digital bersertifikat.

@@ -2,7 +2,7 @@ import { $, el, toast, modal } from './js/ui.js';
 import { S, openFiles, openBytes, show, closeDoc, save, undo, redo, openFind, zoomBy, setZoom, layout, title, dirty } from './js/reader.js';
 import { insertFiles, dropIndex, dropLine } from './js/thumbs.js';
 import { copySnap, setTool } from './js/tools.js';
-import './js/notes.js'; import './js/ocr.js'; import { print } from './js/print.js';
+import './js/edit.js'; import './js/notes.js'; import './js/ocr.js'; import { print } from './js/print.js';
 import * as J from './js/join.js';
 
 function mode(m) {
@@ -14,7 +14,7 @@ const join = f => { mode('join'); J.addFiles(f); }, read = f => { mode('read'); 
 $('mRead').onclick = () => mode('read'); $('mJoin').onclick = () => mode('join'); $('bOpen').onclick = () => $('fRead').click(); $('fRead').onchange = e => { const f = [...e.target.files]; e.target.value = ''; read(f); };
 $('bSide').onclick = () => { $('side').hidden = !$('side').hidden; };
 function help() {
-  const t = el('dl'); for (const [k, v] of [['Ctrl O', 'Buka file'], ['Ctrl S', 'Simpan'], ['F12', 'Simpan sebagai'], ['Ctrl P', 'Cetak'], ['Ctrl W', 'Tutup tab'], ['Ctrl Z, Ctrl Y', 'Urungkan, ulangi'], ['Ctrl F', 'Cari teks'], ['Ctrl + / - / 0', 'Perbesar, perkecil, selebar layar'], ['Ctrl roda mouse', 'Zoom di posisi kursor'], ['Esc', 'Kembali ke pilih teks'], ['Ctrl klik, Shift klik', 'Pilih beberapa thumbnail'], ['Ctrl A / X / C / V / D', 'Di thumbnail: semua, potong, salin, tempel, gandakan'], ['Delete', 'Di thumbnail: hapus halaman']]) t.append(el('dt', '', k), el('dd', '', v));
+  const t = el('dl'); for (const [k, v] of [['Ctrl O', 'Buka file'], ['Ctrl S', 'Simpan'], ['F12', 'Simpan sebagai'], ['Ctrl P', 'Cetak'], ['Ctrl W', 'Tutup tab'], ['Ctrl Z, Ctrl Y', 'Urungkan, ulangi'], ['Ctrl F', 'Cari teks'], ['Ctrl + / - / 0', 'Perbesar, perkecil, selebar layar'], ['Ctrl roda mouse', 'Zoom di posisi kursor'], ['Esc', 'Kembali ke pilih teks'], ['Ctrl klik, Shift klik', 'Pilih beberapa thumbnail'], ['Ctrl A / X / C / V / D', 'Di thumbnail: semua, potong, salin, tempel, gandakan'], ['Delete', 'Di thumbnail: hapus halaman. Di Edit: hapus yang dipilih'], ['Shift saat menarik', 'Di Edit: garis lurus, ukuran gambar bebas']]) t.append(el('dt', '', k), el('dd', '', v));
   modal('Tombol cepat', t, [['Tutup', 1, 'main']], { wide: true });
 }
 $('bHelp').onclick = help;

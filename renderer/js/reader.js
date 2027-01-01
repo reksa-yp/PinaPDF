@@ -1,8 +1,8 @@
 // Pembaca: tab dokumen, tampilan halaman, zoom, cari, urungkan, dan simpan.
 import { $, el, iconBtn, btn, toast, modal, pref, stem } from './ui.js';
-import { pdfjs, openSource, pagesOf, proxy, rotation, viewport, renderPage, drawAnn, image, pageText, build } from './core.js';
+import { pdfjs, openSource, pagesOf, proxy, rotation, viewport, renderPage, drawAnn, image, pageText, build, report } from './core.js';
 export const S = { docs: [], cur: null };
-export const on = { show: [], paint: [], pages: [] }; // pengait untuk modul lain
+export const on = { show: [], paint: [], pages: [], flush: [] }; // pengait untuk modul lain
 const PX = 96 / 72, box = $('pages'); let run = 0, seen = null;
 export const isLocked = d => d.pages.some(P => P.src.locked);
 export const dirty = d => d.pages !== d.saved;
@@ -33,6 +33,7 @@ export async function openFiles(files, join) {
 }
 export const title = () => { const d = S.cur; return d ? (dirty(d) ? '* ' : '') + d.name + ' - PinaPDF' : 'PinaPDF'; };
 export function show(d) {
+  on.flush.forEach(f => f());
   S.cur = d; $('fbar').hidden = true; $('q').value = ''; if (d) { d.hits = []; d.hit = -1; }
   for (const c of document.querySelectorAll('[data-doc]')) c.disabled = !d; $('fname').textContent = d?.name || '';
   if (!d) { run++; seen?.disconnect(); $('pg').value = ''; $('pn').textContent = ''; empty(); } else layout();
@@ -56,7 +57,7 @@ function chrome() { // tab, judul, tombol urungkan
   $('bUndo').disabled = !d?.undo.length; $('bRedo').disabled = !d?.redo.length; $('bMark').setAttribute('aria-pressed', !!d?.mark && d.mark === d.page);
 }
 export async function closeDoc(d) {
-  if (!d) return true;
+  if (!d) return true; on.flush.forEach(f => f());
   if (dirty(d)) {
     const a = await modal('Simpan perubahan?', `${d.name} punya perubahan yang belum disimpan.`, [['Batal', null], ['Jangan simpan', 'no'], ['Simpan', 'yes', 'main']]);
     if (!a || (a === 'yes' && !await save(d))) return false;
@@ -80,14 +81,14 @@ function travel(from, to) { const d = S.cur; if (!d?.[from].length) return; cons
 export const undo = () => travel('undo', 'redo'), redo = () => travel('redo', 'undo');
 export async function bytesOf(d) { return d.pages[0].src.locked && !dirty(d) ? d.pages[0].src.bytes : build(d.pages); }
 export async function save(d = S.cur, as) {
-  if (!d) return false; if (!as && d.path && !dirty(d)) { toast('Tidak ada perubahan baru.'); return true; }
+  if (!d) return false; on.flush.forEach(f => f()); if (!as && d.path && !dirty(d)) { toast('Tidak ada perubahan baru.'); return true; }
   if (isLocked(d)) { editable(d); return false; }
   const pages = d.pages;
   try {
     const bytes = await build(pages);
     if (!as && d.path) await window.pinapdf.saveTo(d.path, bytes);
     else { const r = await window.pinapdf.saveAs(d.name, bytes, d.path); if (!r) return false; d.path = r.path; d.name = r.name; d.mark = pref.get('mark:' + r.path, 0); $('fname').textContent = S.cur?.name || ''; }
-    d.saved = pages; chrome(); toast(d.name + ' tersimpan.', 'Buka folder', () => window.pinapdf.reveal()); return true;
+    d.saved = pages; chrome(); toast(d.name + ' tersimpan.' + (report.left ? ' Sebagian teks lama hanya tertutup, jadi masih bisa dicari.' : ''), 'Buka folder', () => window.pinapdf.reveal()); return true;
   } catch (x) { console.warn(x); toast('Gagal menyimpan. Cek apakah file itu sedang dibuka di aplikasi lain.'); return false; }
 }
 
@@ -103,7 +104,7 @@ function drawZoom(d) {
   $('zoom').replaceChildren(...o.map(([v, t]) => new Option(t, v, false, v === d.zoom)));
 }
 export function layout() {
-  const d = S.cur, id = ++run; if (!d || !box.clientWidth) return; d.scale = scaleOf(d); drawZoom(d); seen?.disconnect();
+  on.flush.forEach(f => f()); const d = S.cur, id = ++run; if (!d || !box.clientWidth) return; d.scale = scaleOf(d); drawZoom(d); seen?.disconnect();
   const keep = d.page, part = d.top, left = box.scrollWidth > box.clientWidth ? (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth : .5;
   const list = d.pages.map((P, i) => { const v = viewport(P, PX * d.scale), e = el('div', 'page'); e.style.cssText = `width:${Math.floor(v.width)}px;height:${Math.floor(v.height)}px;--scale-factor:${PX * d.scale}`; e.dataset.i = i; return e; });
   for (const e of box.children) clear(e); box.replaceChildren(...list);

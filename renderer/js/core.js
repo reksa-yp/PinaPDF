@@ -2,6 +2,7 @@
 // sehingga Urungkan cukup menyimpan daftar lama. PDF baru ditulis saat menyimpan (build).
 import * as pdfjs from '../lib/pdf.min.js';
 import { el, uid } from './ui.js';
+import { eraseText } from './erase.js';
 const LIB = new URL('../lib/', import.meta.url).href;
 pdfjs.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.js';
 export { pdfjs, LIB };
@@ -26,6 +27,13 @@ export const viewport = (P, scale) => proxy(P).getViewport({ scale, rotation: ro
 const images = new Map(); // gambar tanda tangan: dataURL -> HTMLImageElement
 export async function image(url) { if (!images.has(url)) { const im = new Image(); im.src = url; await im.decode(); images.set(url, im); } return images.get(url); }
 
+// Teks tambahan memakai font standar PDF, yang lebarnya sama dengan Arial, Times New Roman, dan Courier New.
+export const LINE = 1.2, BASE = .95; // tinggi baris dan letak garis dasar, kali ukuran huruf
+export const FONTS = { sans: { name: 'Arial', css: 'Arial,"Liberation Sans",Helvetica,sans-serif', pdf: ['Helvetica', 'HelveticaBold', 'HelveticaOblique', 'HelveticaBoldOblique'] }, serif: { name: 'Times New Roman', css: '"Times New Roman","Liberation Serif",Times,serif', pdf: ['TimesRoman', 'TimesRomanBold', 'TimesRomanItalic', 'TimesRomanBoldItalic'] }, mono: { name: 'Courier New', css: '"Courier New","Liberation Mono",Courier,monospace', pdf: ['Courier', 'CourierBold', 'CourierOblique', 'CourierBoldOblique'] } };
+export let charset = new Set(); PDFDocument.create().then(d => d.embedFont(StandardFonts.Helvetica)).then(f => { charset = new Set(f.getCharacterSet()); });
+const ruler = el('canvas').getContext('2d'), cssFont = (a, px) => `${a.i ? 'italic ' : ''}${a.b ? 'bold ' : ''}${px}px ${FONTS[a.font].css}`;
+export const textWidth = (s, a) => { ruler.font = cssFont(a, 100); return ruler.measureText(s).width / 100 * a.size * (a.sx || 1); };
+
 // Coretan disimpan dalam koordinat PDF, jadi tetap pas saat zoom atau diputar.
 export function drawAnn(g, ann, v) {
   for (const a of ann) {
@@ -34,6 +42,11 @@ export function drawAnn(g, ann, v) {
       g.globalAlpha = a.a; g.strokeStyle = a.c; g.lineWidth = a.w * v.scale; g.lineCap = g.lineJoin = 'round'; g.beginPath();
       for (let k = 0; k < a.pts.length; k += 2) { const [x, y] = v.convertToViewportPoint(a.pts[k], a.pts[k + 1]); k ? g.lineTo(x + .01, y) : g.moveTo(x, y); }
       g.stroke();
+    } else if (a.t === 'rect' || a.t === 'text') {
+      const put = (b, f) => { const [x, y] = v.convertToViewportPoint(b.x, b.y); g.save(); g.translate(x, y); g.rotate((v.rotation - b.ang) * Math.PI / 180); f(b.w * v.scale, b.h * v.scale); g.restore(); };
+      if (a.cover) put(a.cover, (w, h) => { g.fillStyle = a.cover.c; g.fillRect(0, -h, w, h); });
+      if (a.t === 'rect') put(a, (w, h) => { if (a.fill) { g.fillStyle = a.fill; g.fillRect(0, -h, w, h); } else { g.strokeStyle = a.c; g.lineWidth = a.sw * v.scale; g.strokeRect(0, -h, w, h); } });
+      else if (a.text) put(a, (w, h) => { const px = a.size * v.scale; g.scale(a.sx || 1, 1); g.font = cssFont(a, px); g.fillStyle = a.c; a.text.split('\n').forEach((l, k) => g.fillText(l, 0, -h + (k * LINE + BASE) * px)); });
     } else if (images.has(a.img)) {
       const [x, y] = v.convertToViewportPoint(a.x, a.y); g.translate(x, y); g.rotate((v.rotation - a.ang) * Math.PI / 180); g.drawImage(images.get(a.img), 0, -a.h * v.scale, a.w * v.scale, a.h * v.scale);
     }
@@ -59,12 +72,15 @@ export async function pageText(P) { // urutan string yang sama dengan lapisan te
   const p = proxy(P); if (!textCache.has(p)) textCache.set(p, p.getTextContent().then(t => t.items.filter(x => x.str !== undefined).map(x => x.str))); return textCache.get(p);
 }
 
+export const report = { left: false }; // true bila ada teks asli yang hanya tertutup, tidak terhapus
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 async function stamp(out, page, P, fonts) {
   if (!P.ann.length && !P.ocr) return;
   const ctx = out.context, node = page.node; node.normalize();
+  const gone = P.ann.filter(a => a.cover || (a.t === 'rect' && a.fill)).map(a => a.cover || a); // teks di bawah editan dan penutup benar-benar dihapus dari PDF
+  if (gone.length) { let hits; try { hits = await eraseText(out, page, gone); } catch (x) { console.warn('hapus teks:', x.message); hits = gone.map(() => 0); } if (P.ann.filter(a => a.cover).some(a => !hits[gone.indexOf(a.cover)])) report.left = true; }
   node.wrapContentStreams(ctx.getPushGraphicsStateContentStream(), ctx.getPopGraphicsStateContentStream()); // isi lama tidak boleh menggeser coretan
-  const ops = []; const { PDFOperator: _o, pushGraphicsState: q, popGraphicsState: Q } = L;
+  const ops = []; const { pushGraphicsState: q, popGraphicsState: Q } = L;
   if (P.ocr) {
     fonts.ocr ??= await out.embedFont(StandardFonts.Helvetica); const f = fonts.ocr; fonts.set ??= new Set(f.getCharacterSet()); const name = node.newFontDictionary('PinaOCR', f.ref);
     ops.push(q(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible), L.setFontAndSize(name, 1));
@@ -74,13 +90,22 @@ async function stamp(out, page, P, fonts) {
     }
     ops.push(L.endText(), Q());
   }
-  for (const a of P.ann) if (a.t === 'ink') {
+  page.pushOperators(...ops); ops.length = 0;
+  const box = b => { const r = b.ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return L.concatTransformationMatrix(c, s, -s, c, b.x, b.y); };
+  for (const a of P.ann) { ops.length = 0; if (a.t === 'ink') {
     const gs = node.newExtGState('PinaGS', ctx.register(ctx.obj({ Type: 'ExtGState', CA: a.a })));
     ops.push(q(), L.setGraphicsState(gs), L.setStrokingRgbColor(...hex(a.c)), L.setLineWidth(a.w), L.setLineCap(1), L.setLineJoin(1), L.moveTo(a.pts[0], a.pts[1]));
     for (let k = 2; k < a.pts.length; k += 2) ops.push(L.lineTo(a.pts[k] + .01, a.pts[k + 1])); ops.push(L.stroke(), Q());
+  } else if (a.t === 'rect' || a.t === 'text') {
+    if (a.cover) ops.push(q(), box(a.cover), L.setFillingRgbColor(...hex(a.cover.c)), L.rectangle(0, 0, a.cover.w, a.cover.h), L.fill(), Q());
+    if (a.t === 'rect') ops.push(q(), box(a), ...(a.fill ? [L.setFillingRgbColor(...hex(a.fill)), L.rectangle(0, 0, a.w, a.h), L.fill()] : [L.setStrokingRgbColor(...hex(a.c)), L.setLineWidth(a.sw), L.rectangle(0, 0, a.w, a.h), L.stroke()]), Q());
+    else if (a.text) {
+      const key = FONTS[a.font].pdf[(a.b ? 1 : 0) + (a.i ? 2 : 0)], f = fonts[key] ??= await out.embedFont(StandardFonts[key]), name = node.newFontDictionary('PinaF', f.ref);
+      ops.push(q(), box(a), L.beginText(), L.setFillingRgbColor(...hex(a.c)), L.setFontAndSize(name, a.size)); a.text.split('\n').forEach((l, k) => { if (l) ops.push(L.setTextMatrix(a.sx || 1, 0, 0, 1, 0, a.h - (k * LINE + BASE) * a.size), L.showText(f.encodeText(l))); }); ops.push(L.endText(), Q());
+    }
   }
-  page.pushOperators(...ops);
-  for (const a of P.ann) if (a.t === 'sig') { fonts[a.img] ??= await out.embedPng(a.img); page.drawImage(fonts[a.img], { x: a.x, y: a.y, width: a.w, height: a.h, rotate: degrees(a.ang) }); }
+  if (ops.length) page.pushOperators(...ops);
+  if (a.img) { fonts[a.img] ??= await (a.img.startsWith('data:image/jpeg') ? out.embedJpg(a.img) : out.embedPng(a.img)); page.drawImage(fonts[a.img], { x: a.x, y: a.y, width: a.w, height: a.h, rotate: degrees(a.ang) }); } }
 }
 // Menulis daftar halaman menjadi byte PDF.
 // raster: fungsi P -> canvas bila halaman itu harus dijadikan gambar (Ratakan).
@@ -88,7 +113,7 @@ export async function build(pages, { raster, onPage } = {}) {
   const src0 = pages[0].src; if (pages.some(P => P.src.locked)) throw new Error('locked');
   const same = pages.length === src0.proxies.length && pages.every((P, k) => P.src === src0 && P.i === k);
   if (same && !raster && pages.every(P => !P.rot && !P.ann.length && !P.ocr)) return src0.bytes;
-  const fonts = {}; let out, list;
+  report.left = false; const fonts = {}; let out, list;
   if (same && !raster) { out = await PDFDocument.load(src0.bytes, { updateMetadata: false }); list = out.getPages(); } // bookmark, form, dan metadata asli tetap ada
   else {
     out = await PDFDocument.create(); list = []; const loaded = new Map(), groups = new Map(), seen = new Map();
