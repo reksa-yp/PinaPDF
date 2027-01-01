@@ -17,6 +17,13 @@ jobs:
       - run: npm ci
       - run: npx install-electron
       - run: npm test
+        env:
+          SHOTS: ${{ runner.temp }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tangkapan-layar
+          path: ${{ runner.temp }}/*.png
       - run: helper\build.cmd
         shell: cmd
       - run: npm run dist

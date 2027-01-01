@@ -115,5 +115,5 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log('Semua uji lulus');
-} catch (e) { if (process.env.SHOTS) await (await app.firstWindow()).screenshot({ path: path.join(process.env.SHOTS, 'gagal.png') }).catch(() => {}); throw e;
+} catch (e) { console.error('Pesan di layar:', await (await app.firstWindow()).evaluate(() => [document.title, document.querySelector('#toast').innerText, innerWidth + 'x' + innerHeight]).catch(() => '')); if (process.env.SHOTS) await (await app.firstWindow()).screenshot({ path: path.join(process.env.SHOTS, 'gagal.png') }).catch(() => {}); throw e;
 } finally { await app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await app.close().catch(() => {}); if (!process.env.KEEP) fs.rmSync(dir, { recursive: true, force: true }); }
