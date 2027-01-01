@@ -23,6 +23,9 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.page canvas').length > 0);
   assert.equal(await page.innerText('#pn'), '/ 3'); assert.equal(await page.title(), 'dok.pdf - PinaPDF');
 
+  // Tanpa GPU: mencegah jendela hitam pada driver grafis yang bermasalah.
+  assert.match(await app.evaluate(({ app }) => app.getGPUFeatureStatus().gpu_compositing), /^disabled/);
+
   // Instance kedua menyerahkan daftar ke jendela yang sudah terbuka, lalu keluar sendiri.
   const l = list('pinapdf-1.list', ['foto10.png', 'dok.pdf', 'foto2.png', 'catatan.txt', 'foto1.png', 'foto é 3.png']);
   spawnSync(electron, ['.', ...flags, '--list', l], { timeout: 30000 });

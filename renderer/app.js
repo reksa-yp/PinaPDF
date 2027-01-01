@@ -107,10 +107,11 @@ function layout() {
   });
   box.replaceChildren(...list);
   const first = list[keep - 1]; box.scrollTop = first.offsetTop - 12 + part * first.offsetHeight;
-  seen = new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? drawPage(d, e.target, s, id) : clearPage(e.target); }, { root: box, rootMargin: '600px 0px' });
+  seen = new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? drawPage(d, e.target, s, id) : (clearPage(e.target), d.pages[e.target.dataset.i].cleanup()); }, { root: box, rootMargin: '600px 0px' });
   list.forEach(e => seen.observe(e)); pageInfo();
 }
-function clearPage(e) { e.task?.cancel(); e.task = null; e.drawn = false; e.layer = null; e.replaceChildren(); }
+function clearPage(e) { const c = e.querySelector('canvas'); if (c) c.width = c.height = 0; e.task?.cancel(); // lepaskan memori halaman yang sudah jauh
+  e.task = null; e.drawn = false; e.layer = null; e.replaceChildren(); }
 async function drawPage(d, e, s, id) {
   if (e.drawn) return; e.drawn = true;
   const p = d.pages[e.dataset.i], v = p.getViewport({ scale: PX * s, rotation: rotOf(d, p) });
