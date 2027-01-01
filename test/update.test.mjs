@@ -1,0 +1,13 @@
+// Dijalankan di Windows pada aplikasi yang sudah terpasang: server palsu menawarkan versi 9.9.9, lalu alur update diklik sampai terpasang.
+import { chromium } from 'playwright-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, execSync } from 'node:child_process'; import assert from 'node:assert/strict';
+const dir = process.argv[2], setup = fs.readdirSync('dist').find(f => /^PinaPDF-Setup-.*\.exe$/.test(f)), yml = fs.readFileSync('dist/latest.yml', 'utf8').replace(/^version: .*/m, 'version: 9.9.9') + "releaseNotes: '<p>Smaller files</p><p>New look</p>'\n";
+const srv = http.createServer((q, r) => { const n = decodeURIComponent(new URL(q.url, 'http://x').pathname.slice(1)); console.log('minta', n); if (n === 'latest.yml') return r.end(yml); if (n === setup) { const f = path.join('dist', setup); r.setHeader('Content-Length', fs.statSync(f).size); return fs.createReadStream(f).pipe(r); } r.statusCode = 404; r.end(); }).listen(8765);
+fs.writeFileSync(path.join(dir, 'resources', 'app-update.yml'), 'provider: generic\nurl: http://127.0.0.1:8765\nupdaterCacheDirName: pinapdf-updater\n');
+const pids = () => execSync('tasklist /fi "imagename eq PinaPDF.exe" /fo csv /nh', { encoding: 'utf8' }).split('\n').map(l => l.split('","')[1]).filter(Boolean), wait = ms => new Promise(r => setTimeout(r, ms));
+spawn(path.join(dir, 'PinaPDF.exe'), ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref();
+let b; for (let i = 0; i < 40 && !b; i++) { await wait(500); b = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); } const p = b.contexts()[0].pages()[0];
+await p.waitForSelector('dialog.sup'); await p.click('dialog.sup .acts button >> nth=1'); // sudah donasi
+await p.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('9.9.9'), null, { timeout: 30000 }); console.log((await p.innerText('dialog')).replace(/\n+/g, ' | ')); const old = pids();
+await p.click('dialog .main'); await p.waitForFunction(() => /siap dipasang|ready/.test(document.querySelector('dialog')?.innerText || ''), null, { timeout: 120000 }); await p.click('dialog .main').catch(() => {});
+let ok = false; for (let i = 0; i < 180 && !ok; i++) { await wait(1000); const now = pids(); ok = now.length > 0 && now.every(x => !old.includes(x)); } assert.ok(ok, 'aplikasi tidak terbuka lagi setelah update'); assert.ok(!fs.readFileSync(path.join(dir, 'resources', 'app-update.yml'), 'utf8').includes('127.0.0.1'), 'file aplikasi belum diganti');
+console.log('OK: update terunduh, terpasang, dan aplikasi terbuka lagi'); process.exit(0);

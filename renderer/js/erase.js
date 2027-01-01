@@ -4,7 +4,7 @@ const L = window.PDFLib, N = s => L.PDFName.of(s);
 const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
 const WS = new Set([0, 9, 10, 12, 13, 32]), DELIM = new Set([...'()<>[]{}/%'].map(c => c.charCodeAt(0)));
 
-function* tokens(b) { // { t, v, s, e }: num, name, str, arr, other, op
+export function* tokens(b) { // { t, v, s, e }: num, name, str, arr, other, op
   let i = 0; const n = b.length;
   const next = () => {
     for (;;) { while (i < n && WS.has(b[i])) i++; if (b[i] === 37) { while (i < n && b[i] !== 10 && b[i] !== 13) i++; } else break; } if (i >= n) return null; const s = i, c = b[i];

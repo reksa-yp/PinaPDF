@@ -12,6 +12,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 fs.writeFileSync(at('dok.pdf'), await pdf(3));
 for (const n of ['foto10.png', 'foto2.png', 'foto1.png', 'foto é 3.png']) fs.writeFileSync(at(n), png);
 fs.writeFileSync(at('catatan.txt'), 'Halo'); fs.writeFileSync(at('Gabungan.pdf'), 'jangan ditimpa');
+for (const d of ['profil', 'profil-gambar', 'profil-en']) { fs.mkdirSync(at(d)); fs.writeFileSync(at(d + '/pengaturan.json'), JSON.stringify(d === 'profil-en' ? {} : { lang: 'id', donated: true })); }
 const list = (name, files) => { fs.writeFileSync(at(name), files.map(at).join('\r\n')); return at(name); };
 const flags = process.platform === 'linux' ? ['--no-sandbox'] : [];
 
@@ -24,6 +25,13 @@ const data = '--user-data-dir=' + at('profil'); flags.push(data);
   const r = await p.evaluate(() => { const b = document.querySelector('#pages').getBoundingClientRect(), f = document.querySelector('.foot').getBoundingClientRect(); return { tinggi: b.height / innerHeight, bawah: Math.round(f.bottom) - innerHeight, atas: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('#pages')?.id }; });
   await a.evaluate(({ app }) => app.exit(0)).catch(() => {});
   assert.ok(r.tinggi > .4, `area baca terjepit: ${r.tinggi}`); assert.equal(r.bawah, 0); assert.equal(r.atas, 'pages');
+}
+// Pemasangan baru: bahasa Inggris, pop up donasi muncul tiap dibuka sampai pengguna menyatakan sudah donasi, lalu bahasa diganti.
+for (const step of ['pertama', 'kedua', 'sesudah donasi']) {
+  const a = await _electron.launch({ executablePath: electron, args: ['.', ...flags, '--user-data-dir=' + at('profil-en')] }), p = await a.firstWindow(), bad = []; p.on('console', m => { if (m.type() === 'error') bad.push(m.text()); });
+  if (step !== 'sesudah donasi') { await p.waitForSelector('dialog.sup'); assert.match(await p.innerText('dialog.sup'), /This app is free[\s\S]*Open Saweria/); await p.click(step === 'pertama' ? 'dialog .acts button:has-text("Maybe later")' : 'dialog .acts button:has-text("I have donated")'); await p.waitForTimeout(300); }
+  else { await p.waitForSelector('.start'); await p.waitForTimeout(2000); assert.equal(await p.locator('dialog').count(), 0); assert.match(await p.innerText('body'), /What would you like to do/); await p.click('#bLang'); await p.click('#menu button:has-text("Bahasa Indonesia")'); const q = await a.waitForEvent('window'); await q.waitForSelector('.start'); assert.match(await q.innerText('.start'), /Mau mengerjakan apa/); }
+  assert.deepEqual(bad, []); await a.evaluate(({ app }) => app.exit(0)).catch(() => {});
 }
 const app = await _electron.launch({ executablePath: electron, args: ['.', ...flags, at('dok.pdf')] });
 try {
@@ -55,13 +63,14 @@ try {
   assert.equal(await page.evaluate(f => window.pinapdf.read(f).then(() => 'terbaca', () => 'ditolak'), at('Gabungan.pdf')), 'ditolak');
 
   // ---------- Fitur pengelolaan halaman dan coretan ----------
+  const use = async sel => { const g = await page.evaluate(q => document.querySelector(q).closest('.grp').dataset.g, sel); await page.click(`[data-rb=${g}]`); await page.click(sel); }; // alat dikelompokkan di bilah atas
   const pages = async f => (await PDFDocument.load(fs.readFileSync(at(f)))).getPageCount();
   const saved = n => page.waitForFunction(t => document.querySelector('#toast').innerText.includes(t), n);
   const drag = async (sel, a, b) => { const r = await page.locator(sel).boundingBox(); await page.mouse.move(r.x + a[0], r.y + a[1]); await page.mouse.down(); await page.mouse.move(r.x + (a[0] + b[0]) / 2, r.y + (a[1] + b[1]) / 2, { steps: 4 }); await page.mouse.move(r.x + b[0], r.y + b[1], { steps: 4 }); await page.mouse.up(); };
   const ink = () => page.evaluate(() => { const c = document.querySelector('.page .ov'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
   const text = async f => { const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'); const p = await getDocument({ data: new Uint8Array(fs.readFileSync(at(f))), verbosity: 0 }).promise, o = []; for (let i = 1; i <= p.numPages; i++) o.push((await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join('').trim()); return o; };
   const shot = async n => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); };
-  await page.click('#mRead'); await page.waitForFunction(() => document.querySelectorAll('.page .ov').length > 0); await page.waitForTimeout(300);
+  await page.click('[data-rb=home]'); await page.waitForFunction(() => document.querySelectorAll('.page .ov').length > 0); await page.waitForTimeout(300);
 
   await page.locator('.th').nth(0).click(); await page.keyboard.press('Control+d'); // gandakan
   assert.equal(await page.innerText('#pn'), '/ 4'); await page.keyboard.press('Control+z'); assert.equal(await page.innerText('#pn'), '/ 3');
@@ -73,24 +82,24 @@ try {
   await page.locator('.th').nth(0).click(); await page.click('#selRotR'); await page.click('#selDel'); assert.equal(await page.innerText('#pn'), '/ 2');
   await page.click('#bUndo'); await page.click('#bUndo'); assert.equal((await page.title()).startsWith('*'), false); // kembali ke keadaan tersimpan
 
-  await page.click('[data-tool=pen]'); await page.waitForTimeout(200); await drag('.page >> nth=0', [60, 60], [200, 120]); const one = await ink(); assert.ok(one > 50);
-  await page.click('[data-tool=mark]'); await drag('.page >> nth=0', [60, 200], [300, 200]); assert.ok(await ink() > one + 500);
-  await page.click('[data-tool=erase]'); await drag('.page >> nth=0', [180, 180], [180, 220]); assert.equal(await ink(), one);
-  await page.click('[data-tool=sign]'); await page.click('#strip .main'); await drag('.pad', [60, 60], [300, 120]); await shot('tanda-tangan'); await page.click('dialog .main'); await page.waitForSelector('#strip img');
+  await use('[data-tool=pen]'); await page.waitForTimeout(200); await drag('.page >> nth=0', [60, 60], [200, 120]); const one = await ink(); assert.ok(one > 50);
+  await use('[data-tool=mark]'); await drag('.page >> nth=0', [60, 200], [300, 200]); assert.ok(await ink() > one + 500);
+  await use('[data-tool=erase]'); await drag('.page >> nth=0', [180, 180], [180, 220]); assert.equal(await ink(), one);
+  await use('[data-tool=sign]'); await page.click('#strip .main'); await drag('.pad', [60, 60], [300, 120]); await shot('tanda-tangan'); await page.click('dialog .main'); await page.waitForSelector('#strip img');
   await page.locator('.page').nth(0).click({ position: { x: 260, y: 300 } }); await page.waitForTimeout(200); assert.ok(await ink() > one); await shot('coretan');
   await page.keyboard.press('Escape'); const before = fs.readFileSync(at('dok.pdf')).length; await page.keyboard.press('Control+s'); await page.waitForFunction(() => !document.title.startsWith('*')); assert.ok(fs.readFileSync(at('dok.pdf')).length > before);
 
-  await page.click('#bMark'); await page.waitForSelector('.page .ribbon', { state: 'attached' });
-  await page.click('#bSplit'); await page.locator('.cut').nth(0).click(); await shot('pisah'); await page.click('#splitOk'); // pisah
+  await use('#bMark'); await page.waitForSelector('.page .ribbon', { state: 'attached' });
+  await use('#bSplit'); await page.locator('.cut').nth(0).click(); await shot('pisah'); await page.click('#splitOk'); // pisah
   await app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir); await page.click('dialog .main'); await saved('2 file tersimpan');
   assert.equal(await pages('dok - bagian 1.pdf'), 1); assert.equal(await pages('dok - bagian 2.pdf'), 2);
 
-  await page.fill('#selIn', '1'); await page.press('#selIn', 'Enter'); await page.click('#bFlat'); await page.selectOption('dialog select', '150'); await page.click('dialog .main'); await saved('(rata).pdf tersimpan'); // ratakan
+  await page.fill('#selIn', '1'); await page.press('#selIn', 'Enter'); await use('#bFlat'); await page.selectOption('dialog select', '150'); await page.click('dialog .main'); await saved('(rata).pdf tersimpan'); // ratakan
   assert.deepEqual(await text('dok (rata).pdf'), ['', 'Halaman 1', 'Halaman 3']);
 
   // OCR pada halaman yang sudah menjadi gambar, lalu cari teksnya
   spawnSync(electron, ['.', ...flags, at('dok (rata).pdf')], { timeout: 30000 }); await page.waitForFunction(() => document.title.startsWith('dok (rata)'));
-  await page.click('#bOcr'); await page.click('dialog .main'); await page.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('OCR selesai'), null, { timeout: 90000 });
+  await use('#bOcr'); await page.click('dialog .main'); await page.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('OCR selesai'), null, { timeout: 90000 });
   assert.match(await page.innerText('dialog'), /1 halaman dikenali.*2 halaman dilewati/s); await page.click('dialog .main');
   await page.keyboard.press('Control+f'); await page.fill('#q', 'halaman 2'); await page.waitForFunction(() => document.querySelector('#fn').textContent === '1 dari 1'); await shot('ocr'); await page.click('#fX');
   await page.keyboard.press('Control+s'); await page.waitForFunction(() => !document.title.startsWith('*')); assert.match((await text('dok (rata).pdf'))[0], /Halaman 2/);
@@ -98,14 +107,14 @@ try {
   // Catatan dari teks dan snapshot, ekspor ke Word
   await page.click('#bNotes'); await page.waitForTimeout(500);
   await page.evaluate(() => { const s = document.querySelector('.textLayer span'); getSelection().selectAllChildren(s); }); await page.click('#nTake'); await page.fill('dialog input', 'Topik uji'); await page.click('dialog .main'); await page.waitForSelector('#nlist .nb'); await page.waitForSelector('.nh', { state: 'attached' });
-  await page.locator('.th').nth(0).click(); await page.click('[data-tool=snap]'); await drag('.page >> nth=0', [20, 200], [220, 320]); await page.click('#menu button >> nth=2'); await page.waitForSelector('#nlist img'); await shot('catatan');
+  await page.locator('.th').nth(0).click(); await use('[data-tool=snap]'); await drag('.page >> nth=0', [20, 200], [220, 320]); await page.click('#menu button >> nth=2'); await page.waitForSelector('#nlist img'); await shot('catatan');
   await page.click('#nExp'); await page.click('dialog .main'); await saved('Topik uji.docx tersimpan'); assert.equal(fs.readFileSync(at('Topik uji.docx')).subarray(0, 2).toString(), 'PK');
 
   // ---------- Edit ----------
   const ex = await PDFDocument.create(), fb = await ex.embedFont('Times-Bold'), ep = ex.addPage([500, 600]); ep.drawRectangle({ x: 0, y: 480, width: 500, height: 60, color: rgb(.1, .3, .7) });
   ep.drawText('Harga Lama 1.000', { x: 50, y: 500, size: 24, font: fb, color: rgb(1, 1, 0) }); ep.drawText('Baris biasa', { x: 50, y: 400, size: 14 }); fs.writeFileSync(at('edit.pdf'), await ex.save());
   spawnSync(electron, ['.', ...flags, at('edit.pdf')], { timeout: 30000 }); await page.waitForFunction(() => document.title.startsWith('edit.pdf') && document.querySelector('.textLayer span')); await page.waitForTimeout(400);
-  await page.click('[data-tool=edit]'); await page.waitForTimeout(300); const sc = (await page.locator('.page').first().boundingBox()).width / 500, pt = (x, y) => ({ position: { x: x * sc, y: (600 - y) * sc } }), pg1 = page.locator('.page').first();
+  await use('[data-tool=edit]'); await page.waitForTimeout(300); const sc = (await page.locator('.page').first().boundingBox()).width / 500, pt = (x, y) => ({ position: { x: x * sc, y: (600 - y) * sc } }), pg1 = page.locator('.page').first();
   await pg1.hover(pt(90, 506)); await page.waitForSelector('.hov'); await pg1.click(pt(90, 506)); await page.waitForSelector('.ted'); await shot('edit-teks');
   assert.equal(await page.inputValue('.ted'), 'Harga Lama 1.000'); assert.match(await page.evaluate(() => document.querySelector('.ted').style.cssText), /bold.*Times.*color: rgb\(255, 255, 0\).*background: rgb\(2[56], 7[67], 17[89]\)/s);
   await page.fill('.ted', 'Harga Baru 2.500'); await page.keyboard.press('Escape'); await page.waitForFunction(() => document.title.startsWith('* ')); await page.waitForSelector('.sel1');
@@ -118,14 +127,25 @@ try {
   const n0 = await ink(); await page.keyboard.press('Delete'); await page.waitForTimeout(200); assert.ok(await ink() < n0); await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+s'); await page.waitForFunction(() => !document.title.startsWith('*')); if (process.env.SHOTS) fs.copyFileSync(at('edit.pdf'), path.join(process.env.SHOTS, 'edit.pdf')); await page.keyboard.press('Control+w'); await page.waitForFunction(() => document.title.startsWith('dok (rata)'));
 
+  // ---------- Perkecil file ----------
+  const big = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const g = c.getContext('2d'); for (let i = 0; i < 6000; i++) { g.fillStyle = `hsl(${i * 7 % 360} 70% ${30 + i % 50}%)`; g.fillRect(i * 97 % 2400, i * 53 % 1800, 90, 70); } return [c.toDataURL('image/jpeg', .97), (c.width = 900, c.height = 700, g.fillStyle = 'rgba(0,120,255,.5)', g.arc(450, 350, 300, 0, 7), g.fill(), c.toDataURL('image/png'))]; });
+  const bd = await PDFDocument.create(), bp = bd.addPage([595, 842]); bp.drawImage(await bd.embedJpg(big[0]), { x: 50, y: 400, width: 400, height: 300 }); bp.drawImage(await bd.embedPng(big[1]), { x: 100, y: 100, width: 200, height: 155 }); bp.drawText('Teks tetap ada', { x: 50, y: 360 }); fs.writeFileSync(at('besar.pdf'), await bd.save()); if (process.env.SHOTS) fs.copyFileSync(at('besar.pdf'), path.join(process.env.SHOTS, 'besar.pdf'));
+  spawnSync(electron, ['.', ...flags, at('besar.pdf')], { timeout: 30000 }); await page.waitForFunction(() => document.title.startsWith('besar.pdf')); await use('#bOpt'); await page.waitForSelector('.note.good'); await shot('perkecil');
+  await page.check('input[value=low]'); await page.waitForFunction(() => document.querySelector('.note')?.className === 'note'); await page.waitForSelector('.note.good'); await page.click('dialog .main'); await saved('besar (kecil).pdf tersimpan');
+  const s0 = fs.statSync(at('besar.pdf')).size, s1 = fs.statSync(at('besar (kecil).pdf')).size; console.log('perkecil', s0, '->', s1); assert.ok(s1 < s0 / 4); assert.match((await text('besar (kecil).pdf'))[0], /Teks tetap ada/); if (process.env.SHOTS) fs.copyFileSync(at('besar (kecil).pdf'), path.join(process.env.SHOTS, 'kecil.pdf')); await page.keyboard.press('Control+w');
+
+  // ---------- Update ----------
+  await app.evaluate(({ ipcMain, BrowserWindow }) => { for (const k of ['updateDownload']) ipcMain.removeHandler(k); ipcMain.handle('updateDownload', async e => { for (const v of [.2, .6, 1]) { e.sender.send('progress', v); await new Promise(r => setTimeout(r, 120)); } return true; }); ipcMain.removeAllListeners('updateInstall'); ipcMain.on('updateInstall', () => { globalThis.pasang = true; }); BrowserWindow.getAllWindows()[0].webContents.send('update', { version: '9.9.9', current: '1.0.0', notes: ['Fitur baru', 'Perbaikan'] }); });
+  await page.waitForSelector('dialog .notes li'); await shot('update'); await page.click('dialog .main'); await page.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('siap dipasang')); await page.click('dialog .main'); await page.waitForTimeout(200); assert.equal(await app.evaluate(() => globalThis.pasang), true);
+
   // Cetak: pratinjau, lalu tata letak lembar diperiksa lewat PDF
   await app.evaluate(({ ipcMain, BrowserWindow }, out) => {
     ipcMain.removeHandler('printers'); ipcMain.handle('printers', () => [{ name: 'Uji', displayName: 'Printer uji', isDefault: true }]); ipcMain.removeHandler('print');
     ipcMain.handle('print', async (_e, o) => { const b = await BrowserWindow.getAllWindows()[0].webContents.printToPDF({ landscape: o.landscape, pageSize: { width: o.paper[0] / 25400, height: o.paper[1] / 25400 }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, printBackground: true }); process.getBuiltinModule('fs').writeFileSync(out, b); return true; });
   }, at('cetak.pdf'));
   const sheets = async () => (await PDFDocument.load(fs.readFileSync(at('cetak.pdf')))).getPages().map(p => p.getSize()).map(s => (Math.abs(s.width - 595) < 2 && Math.abs(s.height - 842) < 2 ? 'tegak' : Math.abs(s.width - 842) < 2 && Math.abs(s.height - 595) < 2 ? 'mendatar' : `${s.width}x${s.height}`));
-  await page.click('#bPrint'); await page.selectOption('dialog select >> nth=1', 'all'); await page.waitForSelector('.pv canvas'); await shot('cetak'); await page.click('dialog .main'); await saved('Dikirim ke printer'); assert.deepEqual(await sheets(), ['tegak', 'tegak', 'tegak']);
-  await page.click('#bPrint'); await page.selectOption('dialog select >> nth=1', 'all'); await page.selectOption('dialog select >> nth=4', '2'); await page.click('dialog .main'); await page.waitForFunction(() => !document.querySelector('dialog')); await page.waitForTimeout(1500); assert.deepEqual(await sheets(), ['mendatar', 'mendatar']);
+  await use('#bPrint'); await page.selectOption('dialog select >> nth=1', 'all'); await page.waitForSelector('.pv canvas'); await shot('cetak'); await page.click('dialog .main'); await saved('Dikirim ke printer'); assert.deepEqual(await sheets(), ['tegak', 'tegak', 'tegak']);
+  await use('#bPrint'); await page.selectOption('dialog select >> nth=1', 'all'); await page.selectOption('dialog select >> nth=4', '2'); await page.click('dialog .main'); await page.waitForFunction(() => !document.querySelector('dialog')); await page.waitForTimeout(1500); assert.deepEqual(await sheets(), ['mendatar', 'mendatar']);
 
   // Tab ditutup dan dibuka lagi: kembali ke halaman yang ditandai
   await page.keyboard.press('Control+w'); await page.waitForFunction(() => document.title === 'dok.pdf - PinaPDF');

@@ -1,0 +1,5 @@
+- New look with the PinaPDF logo and colors
+- Reduce size: compress a PDF in three levels and see the result before saving
+- English and Indonesian, chosen in the installer
+- PinaPDF tells you when a new version is ready and installs it for you
+- Free to use, with optional support on Saweria

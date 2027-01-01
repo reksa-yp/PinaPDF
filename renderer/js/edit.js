@@ -1,12 +1,12 @@
 // Edit: ubah teks yang ada, tambah teks, gambar, kotak, garis, dan penutup.
 // Di layar teks lama ditutup warna latar; saat disimpan hurufnya dihapus dari isi PDF (lihat erase.js).
-import { $, el, icon, btn, iconBtn, toast, select, pref, uid } from './ui.js';
+import { tr, $, el, icon, btn, iconBtn, toast, select, pref, uid } from './ui.js';
 import { S, on, setPage, paint, viewOf } from './reader.js';
 import { proxy, rotation, sigBox, image, textWidth, FONTS, LINE, BASE, charset } from './core.js';
 import { setTool, strip, extra, touches, dragOn } from './tools.js';
-const box = $('pages'), COLORS = ['#1a1a19', '#d7261e', '#1557d6', '#0a8a3a', '#ffffff'], CN = ['Hitam', 'Merah', 'Biru', 'Hijau', 'Putih'];
+const box = $('pages'), COLORS = ['#1a1a19', '#d7261e', '#1557d6', '#0a8a3a', '#ffffff'], CN = [tr`Hitam`, tr`Merah`, tr`Biru`, tr`Hijau`, tr`Putih`];
 const style = { font: 'sans', size: 12, c: '#1a1a19', b: false, i: false, ...pref.get('edit', {}) }; let mode = 'pick', sel = null, ed = null; // sel: id objek terpilih, ed: teks yang sedang diketik
-const MODES = [['pick', 'text', 'Pilih atau ubah'], ['text', 'addt', 'Tambah teks'], ['img', 'img', 'Gambar'], ['cover', 'cover', 'Penutup'], ['rect', 'rect', 'Kotak'], ['line', 'line', 'Garis']];
+const MODES = [['pick', 'text', tr`Pilih atau ubah`], ['text', 'addt', tr`Tambah teks`], ['img', 'img', tr`Gambar`], ['cover', 'cover', tr`Penutup`], ['rect', 'rect', tr`Kotak`], ['line', 'line', tr`Garis`]];
 const isBox = a => a.t !== 'ink', rad = d => d * Math.PI / 180;
 const local = (a, x, y) => { const r = rad(a.ang), dx = x - a.x, dy = y - a.y; return [dx * Math.cos(r) + dy * Math.sin(r), dy * Math.cos(r) - dx * Math.sin(r)]; };
 const sized = a => ({ ...a, w: Math.max(4, ...a.text.split('\n').map(l => textWidth(l, a))), h: a.text.split('\n').length * LINE * a.size });
@@ -45,7 +45,7 @@ function fontOf(P, r) {
 
 // ---------- Mengetik di halaman ----------
 function openEditor(pg, a, { isNew } = {}) {
-  flush(); const d = S.cur, i = +pg.dataset.i, t = el('textarea', 'ted'); t.value = a.text; t.spellcheck = false; t.wrap = 'off'; t.setAttribute('aria-label', 'Isi teks'); ed = { d, pid: d.pages[i].id, pg, a, t, isNew }; sel = a.id; for (const k of ['font', 'size', 'c', 'b', 'i']) style[k] = a[k];
+  flush(); const d = S.cur, i = +pg.dataset.i, t = el('textarea', 'ted'); t.value = a.text; t.spellcheck = false; t.wrap = 'off'; t.setAttribute('aria-label', tr`Isi teks`); ed = { d, pid: d.pages[i].id, pg, a, t, isNew }; sel = a.id; for (const k of ['font', 'size', 'c', 'b', 'i']) style[k] = a[k];
   t.oninput = fit; pg.querySelector('.sel1')?.remove(); hov?.remove(); pg.append(t); paint(pg, d.pages[i].ann.filter(x => x.id !== a.id).concat(a.cover ? [{ ...a, text: '' }] : [])); fit(); t.focus({ preventScroll: true }); if (!isNew) t.select(); strip();
 }
 function fit() { // letak dan ukuran kotak ketik mengikuti teksnya
@@ -54,7 +54,7 @@ function fit() { // letak dan ukuran kotak ketik mengikuti teksnya
 }
 export function flush() {
   if (!ed) return; const { d, pid, a, t, pg, isNew, was } = { ...ed, was: ed.a.text }; ed = null; let text = t.value.replace(/\r/g, '').replace(/\s+$/, ''); t.remove();
-  const i = d.pages.findIndex(P => P.id === pid), P = d.pages[i], bad = [...new Set([...text].filter(c => c !== '\n' && !charset.has(c.codePointAt(0))))]; if (bad.length) { text = [...text].map(c => bad.includes(c) ? '?' : c).join(''); toast(`Huruf ${bad.slice(0, 5).join(' ')} belum didukung, jadi diganti "?".`); }
+  const i = d.pages.findIndex(P => P.id === pid), P = d.pages[i], bad = [...new Set([...text].filter(c => c !== '\n' && !charset.has(c.codePointAt(0))))]; if (bad.length) { text = [...text].map(c => bad.includes(c) ? '?' : c).join(''); toast(tr`Huruf ${bad.slice(0, 5).join(' ')} belum didukung, jadi diganti "?".`); }
   if (!P) return; const k = P.ann.findIndex(x => x.id === a.id), old = P.ann[k]; const n = keepTop(a, sized({ ...a, text })); delete n.words; delete n.touched;
   if (isNew ? !text : text === was && !a.touched) { sel = old ? a.id : null; if (d === S.cur && pg.isConnected) paint(pg); return strip(); } // tidak ada perubahan
   if (!text && !a.cover) { sel = null; return setPage(d, i, { ann: P.ann.toSpliced(k, 1) }); }
@@ -72,13 +72,13 @@ export function remove() {
 // ---------- Baris alat ----------
 function drawStrip(s) {
   for (const [m, ic, t] of MODES) { const b = btn(t, () => m === 'img' ? $('fImg').click() : (flush(), pick(null), mode = m, strip())); b.prepend(icon(ic)); b.setAttribute('aria-pressed', mode === m); s.append(b); } s.append(el('hr'));
-  const f = select(Object.entries(FONTS).map(([k, v]) => [k, v.name]), style.font), z = el('input'); f.setAttribute('aria-label', 'Jenis huruf'); f.onchange = () => restyle('font', f.value); z.type = 'number'; z.min = 4; z.max = 200; z.step = 'any'; z.value = Math.round(style.size * 10) / 10; z.className = 'num'; z.title = 'Ukuran huruf'; z.setAttribute('aria-label', 'Ukuran huruf'); z.onchange = () => { const n = +z.value; if (n >= 4 && n <= 200) restyle('size', n); else z.value = style.size; }; s.append(f, z);
-  for (const [k, t, c] of [['b', 'B', 'Tebal'], ['i', 'I', 'Miring']]) { const b = btn(t, () => restyle(k, !style[k]), 'bi ' + k); b.title = c; b.setAttribute('aria-label', c); b.setAttribute('aria-pressed', style[k]); s.append(b); }
+  const f = select(Object.entries(FONTS).map(([k, v]) => [k, v.name]), style.font), z = el('input'); f.setAttribute('aria-label', tr`Jenis huruf`); f.onchange = () => restyle('font', f.value); z.type = 'number'; z.min = 4; z.max = 200; z.step = 'any'; z.value = Math.round(style.size * 10) / 10; z.className = 'num'; z.title = tr`Ukuran huruf`; z.setAttribute('aria-label', tr`Ukuran huruf`); z.onchange = () => { const n = +z.value; if (n >= 4 && n <= 200) restyle('size', n); else z.value = style.size; }; s.append(f, z);
+  for (const [k, t, c] of [['b', 'B', tr`Huruf tebal`], ['i', 'I', tr`Huruf miring`]]) { const b = btn(t, () => restyle(k, !style[k]), 'bi ' + k); b.title = c; b.setAttribute('aria-label', c); b.setAttribute('aria-pressed', style[k]); s.append(b); }
   COLORS.forEach((c, n) => { const b = btn(null, () => restyle('c', c), 'sw'); b.style.setProperty('--c', c); b.title = CN[n]; b.setAttribute('aria-label', CN[n]); b.setAttribute('aria-pressed', style.c === c); s.append(b); });
-  const any = el('input'); any.type = 'color'; any.value = style.c; any.title = 'Warna lain'; any.setAttribute('aria-label', 'Warna lain'); any.onchange = () => restyle('c', any.value); const x = iconBtn('trash', 'Hapus yang dipilih (Delete)', () => { flush(); remove(); }); x.disabled = !sel; s.append(any, x);
+  const any = el('input'); any.type = 'color'; any.value = style.c; any.title = tr`Warna lain`; any.setAttribute('aria-label', tr`Warna lain`); any.onchange = () => restyle('c', any.value); const x = iconBtn('trash', tr`Hapus yang dipilih (Delete)`, () => { flush(); remove(); }); x.disabled = !sel; s.append(any, x);
 }
 $('fImg').onchange = async e => {
-  const f = e.target.files[0], d = S.cur; e.target.value = ''; if (!f || !d) return; let im; try { im = await createImageBitmap(f); } catch { return toast('Gambar itu tidak bisa dibuka.'); } flush();
+  const f = e.target.files[0], d = S.cur; e.target.value = ''; if (!f || !d) return; let im; try { im = await createImageBitmap(f); } catch { return toast(tr`Gambar itu tidak bisa dibuka.`); } flush();
   const k = Math.min(1, 2400 / Math.max(im.width, im.height)), c = el('canvas'); c.width = Math.max(1, im.width * k); c.height = Math.max(1, im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const url = /jpe?g$/i.test(f.type) ? c.toDataURL('image/jpeg', .92) : c.toDataURL('image/png'); await image(url);
   const i = d.page - 1, P = d.pages[i], pg = pageEl(i), v = viewOf(pg), R = pg.getBoundingClientRect(), B = box.getBoundingClientRect(), vw = v.width / v.scale, vh = v.height / v.scale, s = Math.min(vw * .5 / c.width, vh * .5 / c.height, .75), w = c.width * s, h = c.height * s, cy = Math.min(R.height - h * v.scale / 2, Math.max(h * v.scale / 2, (Math.max(R.top, B.top) + Math.min(R.bottom, B.bottom)) / 2 - R.top)), [x, y] = v.convertToPdfPoint(v.width / 2 - w * v.scale / 2, cy + h * v.scale / 2), a = { id: uid(), t: 'img', img: url, x, y, w, h, ang: rotation(P) };
   mode = 'pick'; sel = a.id; setPage(d, i, { ann: [...P.ann, a] }); strip();
@@ -90,7 +90,7 @@ async function down(e, pg, i, v, at) {
   if (hd) { const k = P.ann.findIndex(a => a.id === sel), o = P.ann[k]; if (!o) return; let a = o; const tl = sigBox(o)[3], r = rad(o.ang);
     return dragOn(e, pg, ev => { const [X, Y] = v.convertToPdfPoint(...at(ev)), dx = X - tl[0], dy = Y - tl[1]; let w = Math.max(6, dx * Math.cos(r) + dy * Math.sin(r)), h = Math.max(6, dx * Math.sin(r) - dy * Math.cos(r)); if (o.t === 'text') a = keepTop(o, sized({ ...o, size: Math.round(Math.min(200, Math.max(4, o.size * w / o.w)) * 10) / 10 })); else { if (o.t !== 'rect' && !ev.shiftKey) h = w * o.h / o.w; a = keepTop(o, { ...o, w, h }); } paint(pg, P.ann.with(k, a)); placeSel(pg, a, v); }, () => { if (a !== o) { if (a.t === 'text') style.size = a.size; put(P.ann.with(k, a)); strip(); } }); }
   if (mode === 'pick' || (mode === 'text' && hit(P, px, py) >= 0)) {
-    const k = hit(P, px, py); if (k < 0) { pick(null); const r = await runAt(P, px, py); if (!r) { if (!(await runsOf(P)).length) toast('Halaman ini tidak punya teks. Kalau hasil scan, jalankan OCR dulu.'); return; } if (d.pages[i] !== P || !pg.isConnected) return;
+    const k = hit(P, px, py); if (k < 0) { pick(null); const r = await runAt(P, px, py); if (!r) { if (!(await runsOf(P)).length) toast(tr`Halaman ini tidak punya teks. Kalau hasil scan, jalankan OCR dulu.`); return; } if (d.pages[i] !== P || !pg.isConnected) return;
       const [bg, ink] = colors(pg, r.cover), f = fontOf(P, r), a = { id: uid(), t: 'text', key: r.key, text: r.s, size: Math.round(r.size * 100) / 100, c: ink, ...f, ang: r.ang, cover: { ...r.cover, c: bg }, words: r.words, sx: 1 }; a.sx = Math.min(1.6, Math.max(.6, r.w / Math.max(1, textWidth(r.s, a)))); const c = rad(r.ang), off = (LINE - BASE) * a.size; return openEditor(pg, sized({ ...a, x: r.x + off * Math.sin(c), y: r.y - off * Math.cos(c) })); }
     const o = P.ann[k], again = sel === o.id; let a = o; pick(o.id);
     return dragOn(e, pg, ev => { const [x, y] = at(ev); if (a === o && Math.hypot(x - sx, y - sy) < 4) return; const [X, Y] = v.convertToPdfPoint(x, y), dx = X - px, dy = Y - py; a = o.t === 'ink' ? { ...o, pts: o.pts.map((n, j) => n + (j % 2 ? dy : dx)) } : { ...o, x: o.x + dx, y: o.y + dy }; paint(pg, P.ann.with(k, a)); placeSel(pg, a, v); }, () => { if (a !== o) put(P.ann.with(k, a)); else if (again && o.t === 'text') openEditor(pg, o); });

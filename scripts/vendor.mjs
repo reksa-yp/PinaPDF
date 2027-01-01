@@ -15,3 +15,6 @@ for (const f of ['tesseract.esm.min.js', 'worker.min.js']) cpSync(`node_modules/
 for (const v of ['', '-simd', '-relaxedsimd']) cpSync(`node_modules/tesseract.js-core/tesseract-core${v}-lstm.wasm.js`, `${ocr}/tesseract-core${v}-lstm.wasm.js`);
 for (const l of ['ind', 'eng']) cpSync(`node_modules/@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`, `${ocr}/${l}.traineddata.gz`);
 cpSync('node_modules/tesseract.js-core/LICENSE', `${ocr}/LICENSE-tesseract.txt`);
+const fonts = `${lib}/fonts`; mkdirSync(fonts);
+for (const [f, v] of [['onest', 'latin'], ['onest', 'latin-ext'], ['gabarito', 'latin']]) cpSync(`node_modules/@fontsource-variable/${f}/files/${f}-${v}-wght-normal.woff2`, `${fonts}/${f}-${v}-wght-normal.woff2`);
+for (const f of ['onest', 'gabarito']) cpSync(`node_modules/@fontsource-variable/${f}/LICENSE`, `${fonts}/LICENSE-${f}.txt`);

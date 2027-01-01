@@ -1,15 +1,15 @@
 {
   "name": "pinapdf",
   "productName": "PinaPDF",
-  "version": "0.3.0",
-  "description": "Pembaca PDF dan penggabung file menjadi satu PDF untuk Windows",
+  "version": "1.0.0",
+  "description": "Free PDF reader, editor and file combiner for Windows",
   "author": "reksa-yp",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
     "vendor": "node scripts/vendor.mjs",
     "start": "npm run vendor && electron .",
-    "test": "npm run vendor && node test/app.test.mjs",
+    "test": "npm run vendor && node test/i18n.test.mjs && node test/app.test.mjs",
     "dist": "npm run vendor && electron-builder --win nsis --x64 --publish never"
   },
   "build": {
@@ -39,20 +39,38 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "PinaPDF-Setup-${version}.${ext}",
       "shortcutName": "PinaPDF",
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "displayLanguageSelector": true,
+      "installerLanguages": [
+        "en_US",
+        "id_ID"
+      ],
+      "multiLanguageInstaller": true,
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp"
     },
     "fileAssociations": [
       {
         "ext": "pdf",
         "name": "PinaPDF.Document",
-        "description": "Dokumen PDF",
+        "description": "PDF document",
         "role": "Viewer"
       }
-    ]
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "reksa-yp",
+      "repo": "PinaPDF"
+    }
   },
   "devDependencies": {
+    "@fontsource-variable/gabarito": "^6.0.1",
+    "@fontsource-variable/onest": "^6.0.2",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/ind": "^1.0.0",
+    "acorn": "^8.19.2",
+    "acorn-walk": "^8.3.5",
     "docx": "^9.24.0",
     "electron": "^45.8.3",
     "electron-builder": "^26.18.0",
@@ -60,5 +78,8 @@
     "pdfjs-dist": "^4.10.38",
     "playwright-core": "^1.66.1",
     "tesseract.js": "^7.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

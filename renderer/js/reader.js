@@ -1,22 +1,22 @@
 // Pembaca: tab dokumen, tampilan halaman, zoom, cari, urungkan, dan simpan.
-import { $, el, iconBtn, btn, toast, modal, pref, stem } from './ui.js';
+import { tr, $, el, icon, iconBtn, btn, toast, modal, pref, stem } from './ui.js';
 import { pdfjs, openSource, pagesOf, proxy, rotation, viewport, renderPage, drawAnn, image, pageText, build, report } from './core.js';
 export const S = { docs: [], cur: null };
 export const on = { show: [], paint: [], pages: [], flush: [] }; // pengait untuk modul lain
 const PX = 96 / 72, box = $('pages'); let run = 0, seen = null;
 export const isLocked = d => d.pages.some(P => P.src.locked);
 export const dirty = d => d.pages !== d.saved;
-export function editable(d = S.cur) { if (!d) return false; if (isLocked(d)) { toast('PDF ini dikunci, jadi hanya bisa dibaca.'); return false; } return true; }
+export function editable(d = S.cur) { if (!d) return false; if (isLocked(d)) { toast(tr`PDF ini dikunci, jadi hanya bisa dibaca.`); return false; } return true; }
 const reportDirty = () => window.pinapdf.dirty(S.docs.filter(dirty).length);
 
 export async function askPassword(name, wrong) {
-  const i = el('input'); i.type = 'password'; i.id = 'pwI'; i.setAttribute('aria-label', 'Kata sandi PDF'); i.autocomplete = 'off';
-  return await modal('PDF ini dikunci', [wrong ? 'Kata sandi salah, coba lagi.' : `Masukkan kata sandi untuk membuka ${name}.`, i], [['Batal', null], ['Buka', 'ok', 'main']]) ? i.value : null;
+  const i = el('input'); i.type = 'password'; i.id = 'pwI'; i.setAttribute('aria-label', tr`Kata sandi PDF`); i.autocomplete = 'off';
+  return await modal(tr`PDF ini dikunci`, [wrong ? tr`Kata sandi salah, coba lagi.` : tr`Masukkan kata sandi untuk membuka ${name}.`, i], [[tr`Batal`, null], [tr`Buka`, 'ok', 'main']]) ? i.value : null;
 }
 export async function loadSource(name, bytes) {
   let cancelled = false;
   try { return await openSource(bytes, async w => { const p = await askPassword(name, w); cancelled = p == null; return p; }); }
-  catch { if (!cancelled) toast(name + ' tidak bisa dibuka. File mungkin rusak atau bukan PDF.'); return null; }
+  catch { if (!cancelled) toast(tr`${name} tidak bisa dibuka. File mungkin rusak atau bukan PDF.`); return null; }
 }
 export async function openBytes(name, bytes, path, { unsaved, page } = {}) {
   const open = path && S.docs.find(d => d.path === path); if (open) { show(open); if (page) goTo(page); return open; }
@@ -27,7 +27,7 @@ export async function openBytes(name, bytes, path, { unsaved, page } = {}) {
 }
 export async function openFiles(files, join) {
   for (const f of files) {
-    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { toast(f.name + ' bukan PDF. Pakai Gabung file untuk mengubahnya jadi PDF.', 'Gabung file', () => join([f])); continue; }
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { toast(tr`${f.name} bukan PDF. Pakai Gabung file untuk mengubahnya jadi PDF.`, tr`Gabung file`, () => join([f])); continue; }
     await openBytes(f.name, new Uint8Array(await f.arrayBuffer()), await window.pinapdf.grant(f));
   }
 }
@@ -36,30 +36,34 @@ export function show(d) {
   on.flush.forEach(f => f());
   S.cur = d; $('fbar').hidden = true; $('q').value = ''; if (d) { d.hits = []; d.hit = -1; }
   for (const c of document.querySelectorAll('[data-doc]')) c.disabled = !d; $('fname').textContent = d?.name || '';
-  if (!d) { run++; seen?.disconnect(); $('pg').value = ''; $('pn').textContent = ''; empty(); } else layout();
+  document.body.classList.toggle('nodoc', !d); if (!d) { run++; seen?.disconnect(); $('pg').value = ''; $('pn').textContent = ''; empty(); } else layout();
   chrome(); on.show.forEach(f => f(d));
 }
-async function empty() {
-  const e = el('div', 'empty'), b = btn('Buka PDF', () => $('fRead').click(), 'main'); e.append(el('h2', '', 'Belum ada PDF terbuka'), el('p', '', 'Pilih file, atau seret PDF ke jendela ini.'), b); box.replaceChildren(e);
-  const last = await window.pinapdf.last(); if (last && e.isConnected) e.append(el('br'), btn('Buka lagi ' + last.name, () => reopen(last.path)));
+async function empty() { // halaman awal
+  const e = el('div', 'start'), art = el('div', 'art'), im = el('img'), w = el('div', 'do'), acts = el('div', 'big'), rec = el('div', 'recent'), ul = el('ul'); im.src = 'img/pina.png'; im.alt = ''; art.append(im);
+  const act = (ic, title, sub, id, main) => { const b = btn(null, () => $(id).click(), main ? 'act main' : 'act'), t = el('span'); t.append(el('b', '', title), sub); b.append(icon(ic), t); acts.append(b); };
+  act('open', tr`Buka PDF`, tr`Baca, edit, dan atur halaman`, 'bOpen', true); act('join', tr`Gabung file`, tr`Satukan PDF, gambar, dan teks`, 'mJoin'); act('press', tr`Perkecil ukuran PDF`, tr`Kompres gambar tanpa mengubah teks`, 'bOptStart');
+  rec.append(el('h3', '', tr`Terakhir dibuka`), ul); w.append(el('h2', '', tr`Mau mengerjakan apa?`), el('p', '', tr`Seret file ke mana saja di jendela ini, atau pilih di bawah.`), acts, rec); e.append(art, w); box.replaceChildren(e);
+  const list = await window.pinapdf.recent(); if (!e.isConnected) return; if (!list.length) return ul.append(el('li', 'none', tr`File yang Anda buka akan muncul di sini.`));
+  for (const f of list) { const li = el('li'), b = btn(null, () => reopen(f.path), 'rf'); b.append(el('b', '', f.name), el('small', '', f.dir)); b.title = f.path; li.append(b); ul.append(li); }
 }
 export async function reopen(path, page) {
   const name = path.split(/[\\/]/).pop(); const open = S.docs.find(d => d.path === path); if (open) { if (S.cur !== open) show(open); if (page) goTo(page); return open; }
-  const bytes = await window.pinapdf.reopen(path); if (!bytes) { toast(`${name} tidak ditemukan. Mungkin sudah dipindah atau diganti nama.`, 'Cari file', () => $('fRead').click()); return null; }
+  const bytes = await window.pinapdf.reopen(path); if (!bytes) { toast(tr`${name} tidak ditemukan. Mungkin sudah dipindah atau diganti nama.`, tr`Cari file`, () => $('fRead').click()); return null; }
   return openBytes(name, new Uint8Array(bytes), path, { page });
 }
 function chrome() { // tab, judul, tombol urungkan
   const d = S.cur; document.title = title(); reportDirty(); $('tabs').hidden = !S.docs.length;
   $('tabs').replaceChildren(...S.docs.map(x => {
-    const t = el('div', 'tab' + (x === d ? ' on' : '')), n = btn((dirty(x) ? '* ' : '') + x.name, () => { if (x !== S.cur) show(x); }, 'n'); n.title = (x.path || x.name) + (dirty(x) ? '\nAda perubahan yang belum disimpan' : '');
-    t.append(n, iconBtn('x', 'Tutup ' + x.name, () => closeDoc(x))); return t;
+    const t = el('div', 'tab' + (x === d ? ' on' : '')), n = btn((dirty(x) ? '* ' : '') + x.name, () => { if (x !== S.cur) show(x); }, 'n'); n.title = (x.path || x.name) + (dirty(x) ? tr`\nAda perubahan yang belum disimpan` : '');
+    t.append(n, iconBtn('x', tr`Tutup ${x.name}`, () => closeDoc(x))); return t;
   }));
   $('bUndo').disabled = !d?.undo.length; $('bRedo').disabled = !d?.redo.length; $('bMark').setAttribute('aria-pressed', !!d?.mark && d.mark === d.page);
 }
 export async function closeDoc(d) {
   if (!d) return true; on.flush.forEach(f => f());
   if (dirty(d)) {
-    const a = await modal('Simpan perubahan?', `${d.name} punya perubahan yang belum disimpan.`, [['Batal', null], ['Jangan simpan', 'no'], ['Simpan', 'yes', 'main']]);
+    const a = await modal(tr`Simpan perubahan?`, tr`${d.name} punya perubahan yang belum disimpan.`, [[tr`Batal`, null], [tr`Jangan simpan`, 'no'], [tr`Simpan`, 'yes', 'main']]);
     if (!a || (a === 'yes' && !await save(d))) return false;
   }
   const i = S.docs.indexOf(d); if (i < 0) return true; S.docs.splice(i, 1); if (d === S.cur) show(S.docs[Math.min(i, S.docs.length - 1)] || null); else chrome(); return true;
@@ -81,15 +85,15 @@ function travel(from, to) { const d = S.cur; if (!d?.[from].length) return; cons
 export const undo = () => travel('undo', 'redo'), redo = () => travel('redo', 'undo');
 export async function bytesOf(d) { return d.pages[0].src.locked && !dirty(d) ? d.pages[0].src.bytes : build(d.pages); }
 export async function save(d = S.cur, as) {
-  if (!d) return false; on.flush.forEach(f => f()); if (!as && d.path && !dirty(d)) { toast('Tidak ada perubahan baru.'); return true; }
+  if (!d) return false; on.flush.forEach(f => f()); if (!as && d.path && !dirty(d)) { toast(tr`Tidak ada perubahan baru.`); return true; }
   if (isLocked(d)) { editable(d); return false; }
   const pages = d.pages;
   try {
     const bytes = await build(pages);
     if (!as && d.path) await window.pinapdf.saveTo(d.path, bytes);
     else { const r = await window.pinapdf.saveAs(d.name, bytes, d.path); if (!r) return false; d.path = r.path; d.name = r.name; d.mark = pref.get('mark:' + r.path, 0); $('fname').textContent = S.cur?.name || ''; }
-    d.saved = pages; chrome(); toast(d.name + ' tersimpan.' + (report.left ? ' Sebagian teks lama hanya tertutup, jadi masih bisa dicari.' : ''), 'Buka folder', () => window.pinapdf.reveal()); return true;
-  } catch (x) { console.warn(x); toast('Gagal menyimpan. Cek apakah file itu sedang dibuka di aplikasi lain.'); return false; }
+    d.saved = pages; chrome(); toast(tr`${d.name} tersimpan.${report.left ? tr` Sebagian teks lama hanya tertutup, jadi masih bisa dicari.` : ''}`, tr`Buka folder`, () => window.pinapdf.reveal()); return true;
+  } catch (x) { console.warn(x); toast(tr`Gagal menyimpan. Cek apakah file itu sedang dibuka di aplikasi lain.`); return false; }
 }
 
 // ---------- Tampilan halaman ----------
@@ -99,7 +103,7 @@ function scaleOf(d) {
   return Math.min(4, Math.max(.1, d.zoom === 'page' ? Math.min(w / v.width, h / v.height) : w / v.width));
 }
 function drawZoom(d) {
-  const o = [['width', 'Selebar layar'], ['page', 'Satu halaman'], ...[.5, .75, 1, 1.25, 1.5, 2, 3, 4].map(v => [v, v * 100 + '%'])];
+  const o = [['width', tr`Selebar layar`], ['page', tr`Satu halaman`], ...[.5, .75, 1, 1.25, 1.5, 2, 3, 4].map(v => [v, v * 100 + '%'])];
   if (typeof d.zoom === 'number' && !o.some(x => x[0] === d.zoom)) o.push([d.zoom, Math.round(d.zoom * 100) + '%']);
   $('zoom').replaceChildren(...o.map(([v, t]) => new Option(t, v, false, v === d.zoom)));
 }
@@ -165,8 +169,8 @@ $('pg').onchange = e => { const n = parseInt(e.target.value); e.target.blur(); n
 $('bIn').onclick = () => zoomBy(1.2); $('bOut').onclick = () => zoomBy(1 / 1.2); $('zoom').onchange = e => setZoom(isNaN(e.target.value) ? e.target.value : +e.target.value);
 $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = () => save(); $('bSaveAs').onclick = () => save(S.cur, true);
 $('bMark').onclick = () => {
-  const d = S.cur; if (!d.path) return toast('Simpan dulu PDF ini, baru halamannya bisa ditandai.'); d.mark = d.mark === d.page ? 0 : d.page; pref.set('mark:' + d.path, d.mark);
-  repaint(); on.pages.forEach(f => f(d)); pageInfo(); toast(d.mark ? `Halaman ${d.mark} ditandai. PDF ini akan terbuka di halaman itu.` : 'Penanda dihapus.');
+  const d = S.cur; if (!d.path) return toast(tr`Simpan dulu PDF ini, baru halamannya bisa ditandai.`); d.mark = d.mark === d.page ? 0 : d.page; pref.set('mark:' + d.path, d.mark);
+  repaint(); on.pages.forEach(f => f(d)); pageInfo(); toast(d.mark ? tr`Halaman ${d.mark} ditandai. PDF ini akan terbuka di halaman itu.` : tr`Penanda dihapus.`);
 };
 
 // ---------- Pencarian ----------
@@ -177,7 +181,7 @@ async function find(q) {
   toHit(d.hits.length ? Math.max(0, d.hits.findIndex(h => h.i >= d.page - 1)) : -1);
 }
 function toHit(n) {
-  const d = S.cur; d.hit = n; $('fn').textContent = d.hits.length ? `${n + 1} dari ${d.hits.length}` : $('q').value ? 'Tidak ditemukan' : ''; for (const e of box.children) if (e.layer) paintHits(e);
+  const d = S.cur; d.hit = n; $('fn').textContent = d.hits.length ? tr`${n + 1} dari ${d.hits.length}` : $('q').value ? tr`Tidak ditemukan` : ''; for (const e of box.children) if (e.layer) paintHits(e);
   if (n < 0) return; const e = box.children[d.hits[n].i]; if (!e.layer) goTo(d.hits[n].i + 1); else e.querySelector('mark.cur')?.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
 function paintHits(e) {

@@ -1,28 +1,13 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PinaPDF</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<style>
-:root{color-scheme:light dark;--red:#d7261e;--bg:light-dark(#fff,#1f1f1e);--ink:light-dark(#1a1a19,#f1f1ee);--mute:light-dark(#5d5d59,#b0b0aa);--line:light-dark(#d8d8d4,#3b3b39);--desk:light-dark(#dededa,#121211);--hover:light-dark(#efefec,#30302e);--hot:light-dark(#c01d16,#ff8a82)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-button,input,select{font:inherit;color:inherit}
-button{min-height:40px;border:0;border-radius:6px;background:none;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
-button:hover:not(:disabled){background:var(--hover)}button:disabled{opacity:.4;cursor:default}
-button.main{background:var(--red);color:#fff;font-weight:600}button.main:hover:not(:disabled){background:#b81d16}
-button.line{border:1px solid var(--line)}button.ic{width:40px;padding:0;flex:none}
-:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-input,select{min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px}
-svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="nodoc">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11z"/></symbol>
 <symbol id="i-side" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></symbol>
@@ -60,108 +45,32 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <symbol id="i-rect" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/></symbol>
 <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19 19 5"/></symbol>
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17h.01"/></symbol>
+<symbol id="i-join" viewBox="0 0 24 24"><path d="M4 4h8v9H4zM12 11h8v9h-8zM16 4v4m-2-2 2 2 2-2M8 20v-4"/></symbol>
+<symbol id="i-press" viewBox="0 0 24 24"><path d="M12 3v6m-3-3 3 3 3-3M12 21v-6m-3 3 3-3 3 3M4 12h16"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.500A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.500C20 15 12 20 12 20z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
 </svg>
-
-<style>
-.top{background:var(--red);color:#fff;display:flex;align-items:end;gap:20px;padding:8px 16px 0;flex:none}
-.top h1{font-size:20px;margin:0 0 9px;line-height:1.2}
-.top nav{display:flex;gap:4px}
-.top button{border-radius:8px 8px 0 0;min-height:44px;font-weight:600;padding:0 18px}
-.top button:hover{background:#b81d16!important}
-.top #bHelp{padding:0;border-radius:6px;min-height:40px;margin-bottom:3px}
-.top button[aria-selected=true]{background:var(--bg)!important;color:var(--ink)}
-.view{flex:1;min-height:0;display:flex;flex-direction:column}
-.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none;padding:4px 12px 0;gap:4px}
-.tab{display:flex;align-items:center;max-width:250px;flex:none;border-bottom:3px solid transparent}
-.tab.on{border-color:var(--red)}
-.tab .n{overflow:hidden;text-overflow:ellipsis;display:block;font-size:14px;padding:0 4px 0 10px;flex:1;text-align:left}
-.tab.on .n{font-weight:600}.tab .ic{width:32px}
-.bar{display:flex;align-items:center;gap:4px;padding:6px 12px;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
-.bar hr{width:1px;height:24px;border:0;background:var(--line);margin:0 6px}
-#fbar{display:flex;align-items:center;gap:4px;padding:6px 12px;border-bottom:1px solid var(--line);flex:none}
-#q{flex:1;max-width:320px}#fn{font-size:14px;color:var(--mute);padding:0 8px;white-space:nowrap}
-.work{flex:1;min-height:0;display:flex;position:relative;background:var(--desk)}
-/* Kanvas pengukur huruf yang ditambahkan PDF.js ke body. Tanpa ini, ia tampil sebagai kotak hitam pada PDF yang isinya gambar saja. */
-.hiddenCanvasElement{display:none}
-.sp{flex:1}
-.empty{margin:auto;text-align:center;padding:60px 24px;max-width:440px}.empty h2{margin:0 0 8px;font-size:24px}.empty p{margin:0 0 18px;color:var(--mute)}.empty br+button{margin-top:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tools{display:flex;flex-wrap:wrap;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);flex:none;align-items:stretch}
-.tools button{flex-direction:column;gap:2px;font-size:13px;min-height:50px;min-width:50px;padding:4px 5px;line-height:1.15}
-.tools hr{width:1px;border:0;background:var(--line);margin:6px 2px}
-[aria-pressed=true]{background:light-dark(#fbdcda,#5a2320)!important;color:light-dark(#8f130d,#ffd6d3)}
-#strip,.bar2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#strip{padding:4px 12px;border-bottom:1px solid var(--line);flex:none}
-#strip img{height:36px;max-width:140px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:4px}.tip{font-size:14px;color:var(--mute)}
-.sw{width:40px;padding:0;background:none!important}.sw::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--c);border:1px solid #0005}.sw[aria-pressed=true]::before{outline:3px solid var(--hot);outline-offset:2px}
-#side{width:192px;flex:none;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--line)}
-.sel{display:flex;flex-wrap:wrap;gap:4px;padding:8px;border-bottom:1px solid var(--line);font-size:14px;align-items:center}.sel #selIn{width:100%}.sel button{font-size:14px;min-height:34px;padding:0 8px}.sel button.ic{width:34px}.sel p{margin:0;width:100%}
-#tlist{flex:1;overflow-y:auto;padding:8px 12px;position:relative}
-.th{display:flex;flex-direction:column;gap:4px;width:100%;min-height:0;padding:6px;font-size:13px;margin:0 0 4px;position:relative}
-.th div{background:#fff;border:1px solid var(--line);position:relative;overflow:hidden;flex:none}.th canvas{width:100%;height:100%;display:block}
-.th.on{color:var(--hot);font-weight:600}.th.on div{outline:2px solid var(--red)}.th[aria-selected=true]{background:light-dark(#fbdcda,#5a2320)!important}
-.th.before::before,.th.after::after{content:"";position:absolute;left:0;right:0;height:4px;background:var(--red);border-radius:2px}.th.before::before{top:-4px}.th.after::after{bottom:-4px}
-.cut{width:100%;min-height:30px;margin-bottom:4px;border:1px dashed var(--line)}.cut[aria-pressed=true]{border:2px solid var(--red)}
-.ribbon{position:absolute;top:0;right:14px;width:18px;height:34px;background:#f2b200;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}.th .ribbon{right:5px;width:11px;height:20px}
-#pages{flex:1;overflow:auto;padding:20px;position:relative}
-.page{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 1px 5px #0005;overflow:hidden}
-.page canvas{position:absolute;inset:0;width:100%;height:100%}.page .ov{pointer-events:none}
-.marks{position:absolute;inset:0;pointer-events:none;z-index:1}.textLayer{z-index:2}.nh{position:absolute;background:var(--c);opacity:.38}.nh.box{background:none;border:3px solid var(--c);opacity:.9}.nh.hot{opacity:.7;outline:2px solid #0008}
-#strip hr{width:1px;height:28px;border:0;background:var(--line);margin:0 2px}#strip{gap:3px}#strip button:not(.sw,.ic,.bi){padding:0 9px;gap:6px}#strip .sw{width:34px}#strip select{width:140px}#strip .num{width:72px}#strip .bi{width:40px;padding:0;font-family:Georgia,serif}#strip .b{font-weight:700}#strip .i{font-style:italic}#strip svg.i{width:18px;height:18px}#strip input[type=color]{width:44px;padding:4px}
-.ted{position:absolute;z-index:3;margin:0;padding:0;border:0;min-height:0;border-radius:0;resize:none;overflow:hidden;white-space:pre;transform-origin:0 0;outline:2px solid #1a73e8;outline-offset:2px}
-.sel1,.hov{position:absolute;transform-origin:0 0;pointer-events:none}.sel1{outline:2px solid #1a73e8;outline-offset:2px}.hov{outline:1px dashed #1a73e8;background:#1a73e81a}
-.hd{position:absolute;right:-9px;bottom:-9px;width:14px;height:14px;background:#fff;border:2px solid #1a73e8;border-radius:50%;pointer-events:auto;cursor:nwse-resize}
-.rubber{position:absolute;border:2px dashed #d7261e;background:#d7261e18;pointer-events:none}
-#pages:not([data-tool=text]) .page{touch-action:none;user-select:none}#pages:not([data-tool=text]) .textLayer{pointer-events:none}
-#pages[data-tool=pen] .page,#pages[data-tool=mark] .page,#pages[data-tool=snap] .page{cursor:crosshair}#pages[data-tool=erase] .page{cursor:cell}#pages[data-tool=edit] .page{cursor:default}#pages[data-tool=sign] .page{cursor:copy}
-.foot{display:flex;align-items:center;gap:4px;padding:3px 12px;border-top:1px solid var(--line);flex:none;flex-wrap:wrap}.foot hr{width:1px;height:24px;border:0;background:var(--line);margin:0 6px}
-#fname{flex:1;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pg{width:56px;text-align:center}#zoom{width:152px}
-#notes{width:320px;flex:none;display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line)}
-.nh1{padding:10px 12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}.nh1 h2{font-size:18px;margin:0}.nh1 .bar2 select{flex:1;width:0}#ncol{display:flex}
-#nlist{flex:1;overflow-y:auto;margin:0;padding:8px 12px;list-style:none}#nlist li:not(.hint){border-bottom:1px solid var(--line);padding:8px 0}
-.nb{display:flex!important;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;width:100%;padding:6px 8px;gap:4px;overflow-wrap:anywhere}.nb span{background:color-mix(in srgb,var(--c) 32%,transparent);padding:1px 4px}.nb img{max-width:100%;max-height:180px;border:3px solid var(--c);background:#fff}.nb small{color:var(--mute);font-size:13px}.na{display:flex;justify-content:space-between}.na button{font-size:14px;min-height:34px}
-.textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;text-align:initial}
-.textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
-.textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}.textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}.textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
-.textLayer span.w{display:block}
-.textLayer span.markedContent{top:0;height:0}
-.textLayer mark{background:#ffe60080;color:transparent}.textLayer mark.cur{background:#ff7a0099}
-.textLayer ::selection{background:#1a73e855}
-.empty{margin:auto;text-align:center;padding:24px;max-width:440px}.empty h2{margin:0 0 8px;font-size:24px}.empty p{margin:0 0 18px;color:var(--mute)}
-@media(max-width:900px){#notes{position:absolute;inset:0 0 0 auto;z-index:4;max-width:100%}}
-@media(max-width:640px){#side{position:absolute;inset:0 auto 0 0;z-index:3}.top h1{display:none}#pages{padding:12px}.foot hr{display:none}#fname{flex-basis:100%}}
-</style>
 <header class="top">
-<h1>PinaPDF</h1>
-<nav role="tablist"><button role="tab" id="mRead" aria-selected="true">Baca PDF</button><button role="tab" id="mJoin" aria-selected="false">Gabung file</button></nav><span class="sp"></span><button class="ic" id="bHelp" aria-label="Tombol cepat" title="Tombol cepat (F1)"><svg class="i"><use href="#i-help"/></svg></button>
+<div class="brand"><img src="img/mark.png" alt=""><h1><span>Pina</span><span>PDF</span></h1></div>
+<nav role="tablist" aria-label="Menu utama"><button role="tab" data-rb="home">Beranda</button><button role="tab" data-rb="edit">Edit</button><button role="tab" data-rb="pages">Halaman</button><button role="tab" data-rb="tools">Alat</button><button role="tab" id="mJoin">Gabung file</button></nav>
+<div class="drag"></div>
+<button id="bSup" class="sup1" title="Dukung pengembang" hidden><svg class="i"><use href="#i-heart"/></svg>Dukung</button>
+<button id="bLang" title="Bahasa"><svg class="i"><use href="#i-globe"/></svg><span id="langT"></span></button>
+<button id="bHelp" class="ic" aria-label="Bantuan" title="Bantuan (F1)"><svg class="i"><use href="#i-help"/></svg></button>
+<div class="wco"></div>
 </header>
 
 <main class="view" id="vRead">
 <div class="tabs" id="tabs"></div>
 <div class="tools" role="toolbar" aria-label="Alat">
-<button id="bOpen" title="Buka PDF (Ctrl O)"><svg class="i"><use href="#i-open"/></svg>Buka</button>
-<button id="bSave" data-doc title="Simpan (Ctrl S)"><svg class="i"><use href="#i-save"/></svg>Simpan</button>
-<button id="bSaveAs" data-doc title="Simpan sebagai file baru (F12)"><svg class="i"><use href="#i-dl"/></svg>Simpan sebagai</button>
-<button id="bPrint" data-doc title="Cetak (Ctrl P)"><svg class="i"><use href="#i-print"/></svg>Cetak</button>
-<hr>
-<button id="bUndo" data-doc title="Urungkan (Ctrl Z)"><svg class="i"><use href="#i-undo"/></svg>Urungkan</button>
-<button id="bRedo" data-doc title="Ulangi (Ctrl Y)"><svg class="i"><use href="#i-redo"/></svg>Ulangi</button>
-<hr>
-<button data-doc data-tool="text" aria-pressed="true" title="Blok dan salin teks (Esc)"><svg class="i"><use href="#i-text"/></svg>Pilih teks</button>
-<button data-doc data-tool="edit" aria-pressed="false" title="Ubah atau tambah teks, gambar, dan bentuk"><svg class="i"><use href="#i-edit"/></svg>Edit</button>
-<button data-doc data-tool="snap" aria-pressed="false" title="Ambil gambar dari halaman"><svg class="i"><use href="#i-snap"/></svg>Snapshot</button>
-<button data-doc data-tool="pen" aria-pressed="false" title="Menulis di halaman"><svg class="i"><use href="#i-pen"/></svg>Pena</button>
-<button data-doc data-tool="mark" aria-pressed="false" title="Menyorot teks"><svg class="i"><use href="#i-mark"/></svg>Stabilo</button>
-<button data-doc data-tool="erase" aria-pressed="false" title="Hapus coretan"><svg class="i"><use href="#i-erase"/></svg>Penghapus</button>
-<button data-doc data-tool="sign" aria-pressed="false" title="Tempel tanda tangan"><svg class="i"><use href="#i-sign"/></svg>Tanda tangan</button>
-<hr>
-<button id="bSplit" data-doc title="Pisah menjadi beberapa PDF" aria-pressed="false"><svg class="i"><use href="#i-cut"/></svg>Pisah</button>
-<button id="bOcr" data-doc title="Kenali teks pada hasil scan"><svg class="i"><use href="#i-ocr"/></svg>OCR</button>
-<button id="bFlat" data-doc title="Ubah halaman menjadi gambar"><svg class="i"><use href="#i-flat"/></svg>Ratakan</button>
-<button id="bToJoin" data-doc title="Gabung dengan file lain"><svg class="i"><use href="#i-plus"/></svg>Gabung</button>
-<hr>
-<button id="bMark" data-doc title="Tandai halaman terakhir dibaca" aria-pressed="false"><svg class="i"><use href="#i-flag"/></svg>Tandai</button>
-<button id="bNotes" aria-pressed="false" title="Kumpulkan catatan"><svg class="i"><use href="#i-note"/></svg>Catatan</button>
-<button id="bFind" data-doc title="Cari teks (Ctrl F)"><svg class="i"><use href="#i-find"/></svg>Cari</button>
+<button class="ic" id="bOpen" aria-label="Buka PDF (Ctrl O)" title="Buka PDF (Ctrl O)"><svg class="i"><use href="#i-open"/></svg></button><button class="ic" id="bSave" data-doc aria-label="Simpan (Ctrl S)" title="Simpan (Ctrl S)"><svg class="i"><use href="#i-save"/></svg></button><button class="ic" id="bUndo" data-doc aria-label="Urungkan (Ctrl Z)" title="Urungkan (Ctrl Z)"><svg class="i"><use href="#i-undo"/></svg></button><button class="ic" id="bRedo" data-doc aria-label="Ulangi (Ctrl Y)" title="Ulangi (Ctrl Y)"><svg class="i"><use href="#i-redo"/></svg></button><hr>
+<div class="grp" data-g="home"><button data-doc data-tool="text" aria-pressed="false" title="Blok dan salin teks (Esc)"><svg class="i"><use href="#i-text"/></svg>Pilih teks</button><button data-doc data-tool="snap" aria-pressed="false" title="Ambil gambar dari halaman"><svg class="i"><use href="#i-snap"/></svg>Snapshot</button><hr><button id="bMark" data-doc title="Tandai halaman terakhir dibaca" aria-pressed="false"><svg class="i"><use href="#i-flag"/></svg>Tandai</button><hr><button id="bSaveAs" data-doc title="Simpan sebagai file baru (F12)"><svg class="i"><use href="#i-dl"/></svg>Simpan sebagai</button><button id="bPrint" data-doc title="Cetak (Ctrl P)"><svg class="i"><use href="#i-print"/></svg>Cetak</button></div>
+<div class="grp" data-g="edit" hidden><button data-doc data-tool="edit" aria-pressed="false" title="Ubah atau tambah teks, gambar, dan bentuk"><svg class="i"><use href="#i-edit"/></svg>Ubah isi</button><hr><button data-doc data-tool="pen" aria-pressed="false" title="Menulis di halaman"><svg class="i"><use href="#i-pen"/></svg>Pena</button><button data-doc data-tool="mark" aria-pressed="false" title="Menyorot teks"><svg class="i"><use href="#i-mark"/></svg>Stabilo</button><button data-doc data-tool="erase" aria-pressed="false" title="Hapus coretan"><svg class="i"><use href="#i-erase"/></svg>Penghapus</button><hr><button data-doc data-tool="sign" aria-pressed="false" title="Tempel tanda tangan"><svg class="i"><use href="#i-sign"/></svg>Tanda tangan</button></div>
+<div class="grp" data-g="pages" hidden><button id="pIns" data-doc title="Sisipkan PDF"><svg class="i"><use href="#i-ins"/></svg>Sisipkan PDF</button><hr><button id="pRotL" data-doc title="Putar ke kiri"><svg class="i"><use href="#i-rotl"/></svg>Putar ke kiri</button><button id="pRotR" data-doc title="Putar ke kanan"><svg class="i"><use href="#i-rot"/></svg>Putar ke kanan</button><button id="pDel" data-doc title="Hapus halaman terpilih (Delete)"><svg class="i"><use href="#i-trash"/></svg>Hapus halaman</button><hr><button id="bSplit" data-doc title="Pisah menjadi beberapa PDF" aria-pressed="false"><svg class="i"><use href="#i-cut"/></svg>Pisah</button></div>
+<div class="grp" data-g="tools" hidden><button id="bOpt" data-doc title="Kompres PDF supaya ukurannya lebih kecil"><svg class="i"><use href="#i-press"/></svg>Perkecil file</button><button id="bOcr" data-doc title="Kenali teks pada hasil scan"><svg class="i"><use href="#i-ocr"/></svg>OCR</button><button id="bFlat" data-doc title="Ubah halaman menjadi gambar"><svg class="i"><use href="#i-flat"/></svg>Ratakan</button><hr><button id="bToJoin" data-doc title="Gabung dengan file lain"><svg class="i"><use href="#i-join"/></svg>Gabung dengan file lain</button></div>
+<span class="sp"></span><button id="bFind" data-doc title="Cari teks (Ctrl F)"><svg class="i"><use href="#i-find"/></svg>Cari</button><button id="bNotes" data-doc title="Kumpulkan catatan" aria-pressed="false"><svg class="i"><use href="#i-note"/></svg>Catatan</button>
 </div>
+<button id="bOptStart" hidden></button>
 <div id="strip" hidden></div>
 <div id="fbar" hidden>
 <input id="q" type="search" placeholder="Cari teks" aria-label="Cari teks"><span id="fn" role="status"></span>
@@ -181,40 +90,6 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <div class="foot"><button class="ic" id="bSide" data-doc aria-label="Tampilkan thumbnail" title="Tampilkan thumbnail"><svg class="i"><use href="#i-side"/></svg></button><span id="fname"></span><button class="ic" id="bPrev" data-doc aria-label="Halaman sebelumnya" title="Halaman sebelumnya"><svg class="i"><use href="#i-up"/></svg></button><button class="ic" id="bNext" data-doc aria-label="Halaman berikutnya" title="Halaman berikutnya"><svg class="i"><use href="#i-down"/></svg></button><input id="pg" data-doc inputmode="numeric" aria-label="Nomor halaman"><span id="pn"></span><hr><button class="ic" id="bRot" data-doc aria-label="Putar halaman" title="Putar halaman"><svg class="i"><use href="#i-rot"/></svg></button><button class="ic" id="bOut" data-doc aria-label="Perkecil (Ctrl −)" title="Perkecil (Ctrl −)"><svg class="i"><use href="#i-minus"/></svg></button><select id="zoom" data-doc aria-label="Zoom"></select><button class="ic" id="bIn" data-doc aria-label="Perbesar (Ctrl +)" title="Perbesar (Ctrl +)"><svg class="i"><use href="#i-plus"/></svg></button></div>
 </main>
 
-<style>
-#vJoin .in{flex:1;min-height:0;display:flex}
-.left{flex:1;display:flex;flex-direction:column}
-#list{flex:1;overflow-y:auto;margin:0;padding:12px;list-style:none;background:var(--desk)}
-.row{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:8px;padding:10px 10px 10px 4px;margin-bottom:8px;border:2px solid transparent}
-.row.over{border-color:var(--red)}.row.drag{opacity:.4}
-.row .g{cursor:grab;color:var(--mute);display:flex}
-.row .pic{width:52px;height:64px;flex:none;display:grid;place-items:center}
-.row .pic canvas{max-width:100%;max-height:100%;border:1px solid var(--line);background:#fff}
-.row .t{flex:1}.row b{display:block;font-weight:600;overflow-wrap:anywhere;line-height:1.3}
-.row small{font-size:14px;color:var(--mute)}.row small.bad{color:var(--hot)}
-.row label{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}.row label input{width:104px}
-.row .b{display:flex}
-.set{width:300px;flex:none;border-left:1px solid var(--line);padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
-.set label{display:grid;gap:5px;font-size:14px;color:var(--mute)}.set label>*{color:var(--ink);font-size:16px;width:100%}
-#sum{font-size:28px;font-weight:600;line-height:1.15;margin:0}#sum span{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:6px;line-height:1.45}
-#go{min-height:48px;width:100%}
-#done{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:8px}#done p{margin:0}
-progress{width:100%;accent-color:var(--red)}
-.hint{text-align:center;color:var(--mute);font-size:14px;padding:14px;margin:0}
-#toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:#1a1a19;color:#fff;border:1px solid #555;border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;z-index:9;max-width:calc(100vw - 32px);min-height:48px}
-#toast button{color:#ffb3ad;font-weight:600}#toast button:hover{background:#333}
-#drop{position:fixed;inset:0;background:#d7261eee;color:#fff;display:grid;place-items:center;font-size:28px;font-weight:600;z-index:10;pointer-events:none;text-align:center;padding:20px}
-dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}dialog.wide{width:min(780px,calc(100vw - 32px))}dialog::backdrop{background:#0008}
-dialog h2{margin:0 0 6px;font-size:20px}dialog p{margin:0 0 14px;color:var(--mute)}dialog input:not([type=checkbox]),dialog select{width:100%}.acts{display:flex;justify-content:end;gap:8px;margin-top:16px;flex-wrap:wrap}
-.fld{display:grid;gap:4px;font-size:14px;color:var(--mute);margin-bottom:10px}.fld>*{font-size:16px;color:var(--ink)}.chk{display:flex;gap:8px;align-items:center;min-height:36px}.chk input{width:18px;min-height:18px;accent-color:var(--red)}.many{max-height:46vh;overflow:auto;padding:2px}
-.pad{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none;cursor:crosshair;display:block;margin-bottom:10px}
-.pw2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px}.pf{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-content:start}.pv{background:var(--desk);height:330px;display:grid;place-items:center;padding:12px}.pv canvas{max-width:100%;max-height:306px;box-shadow:0 1px 5px #0005}@media(max-width:680px){.pw2{grid-template-columns:minmax(0,1fr)}}
-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0}dt{font-weight:600}dd{margin:0}
-#menu{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px #0004;padding:4px;min-width:200px}#menu button{width:100%;justify-content:flex-start;min-height:36px}#menu hr{border:0;border-top:1px solid var(--line);margin:4px}
-#sheets{display:none}@media print{@page{margin:0}html,body{height:auto;overflow:visible;display:block;background:#fff}body>*:not(#sheets){display:none!important}#sheets{display:block}#sheets img{display:block;width:100vw;height:100vh;object-fit:contain;break-after:page;break-inside:avoid}#sheets img:last-child{break-after:auto}}
-@media(max-width:860px){#vJoin{overflow-y:auto}#vJoin .in{flex-direction:column;flex:none}.set{width:auto;border-left:0;border-top:1px solid var(--line)}#list{overflow:visible}}
-@media(max-width:600px){.row{flex-wrap:wrap}.row .t{flex:1 1 50%}.row label{order:3;flex:1 1 100%;margin-left:36px}.row .b{order:4;margin-left:auto}}
-</style>
 <main class="view" id="vJoin" hidden>
 <div class="in">
 <div class="left">

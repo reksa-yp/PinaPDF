@@ -1,9 +1,10 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, protocol, session, shell } = require('electron');
+const { execFileSync, execFile } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, '..', 'renderer');
 const granted = new Set(); // hanya file yang dibuka pengguna yang boleh dibaca jendela
-let win = null, ready = false, waiting = [], lastSaved = null, dirty = 0;
+let win = null, ready = false, waiting = [], lastSaved = null, dirty = 0, lang = 'en';
 
 // PinaPDF.exe a.pdf              -> buka di pembaca
 // PinaPDF.exe --combine a.jpg    -> masukkan ke Gabung file
@@ -43,21 +44,24 @@ else {
       return file.startsWith(ROOT + path.sep) ? net.fetch(pathToFileURL(file).href) : new Response('', { status: 404 });
     });
     session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerEnabled(false); // jangan mengunduh kamus dari internet
-    Menu.setApplicationMenu(null);
-    win = new BrowserWindow({
-      width: 1200, height: 800, minWidth: 480, minHeight: 420, show: false, backgroundColor: '#dededa',
-      icon: path.join(__dirname, 'icon.png'),
-      webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false }
-    });
-    win.once('ready-to-show', () => win.show());
-    win.on('close', e => { if (dirty) { e.preventDefault(); win.webContents.send('close-request'); } });
-    win.webContents.on('render-process-gone', () => { dirty = 0; });
-    win.on('closed', () => { win = null; });
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', e => e.preventDefault());
-    deliver(first);
-    win.loadURL('app://pinapdf/index.html');
+    Menu.setApplicationMenu(null); lang = readLang();
+    createWindow(); deliver(first); startUpdates();
   });
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1200, height: 800, minWidth: 480, minHeight: 420, show: false, backgroundColor: '#102f5e', titleBarStyle: 'hidden', titleBarOverlay: { color: '#102f5e', symbolColor: '#ffffff', height: 48 },
+    icon: path.join(__dirname, 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, additionalArguments: ['--pina-lang=' + lang, '--pina-version=' + app.getVersion()] }
+  });
+  win.once('ready-to-show', () => win.show());
+  win.on('close', e => { if (dirty) { e.preventDefault(); win.webContents.send('close-request'); } });
+  win.webContents.on('render-process-gone', () => { dirty = 0; });
+  const self = win; win.on('closed', () => { if (win === self) win = null; });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.loadURL('app://pinapdf/index.html');
 }
 
 ipcMain.on('ready', () => { ready = true; for (const r of waiting.splice(0)) win.webContents.send('files', r); });
@@ -70,7 +74,8 @@ function freeName(dir, name) { // Gabungan.pdf, Gabungan (2).pdf, ...
   for (let n = 2; fs.existsSync(out); n++) out = path.join(dir, `${base} (${n})${ext}`);
   return out;
 }
-const KINDS = { pdf: 'PDF', png: 'Gambar PNG', docx: 'Dokumen Word', txt: 'Teks' };
+const say = (id, en) => lang === 'id' ? id : en;
+const KINDS = { pdf: () => 'PDF', png: () => say('Gambar PNG', 'PNG image'), docx: () => say('Dokumen Word', 'Word document'), txt: () => say('Teks', 'Text') };
 async function writeSafe(file, bytes) { // tulis ke file sementara dulu supaya file lama tidak rusak bila gagal di tengah jalan
   const tmp = `${file}.${process.pid}.tmp`;
   try { await fs.promises.writeFile(tmp, bytes); await fs.promises.rename(tmp, file); } catch (e) { await fs.promises.rm(tmp, { force: true }); throw e; }
@@ -79,10 +84,10 @@ async function writeSafe(file, bytes) { // tulis ke file sementara dulu supaya f
 const near = source => source && fs.existsSync(path.dirname(source)) ? path.dirname(source) : app.getPath('documents');
 ipcMain.handle('saveAs', async (_e, name, bytes, source, extras = []) => {
   const ext = path.extname(name).slice(1);
-  const r = await dialog.showSaveDialog(win, { defaultPath: freeName(near(source), path.basename(name)), filters: [{ name: KINDS[ext] || ext, extensions: [ext] }] });
+  const r = await dialog.showSaveDialog(win, { defaultPath: freeName(near(source), path.basename(name)), filters: [{ name: KINDS[ext]?.() || ext, extensions: [ext] }] });
   if (r.canceled || !r.filePath) return null;
   await writeSafe(r.filePath, bytes); granted.add(r.filePath);
-  if (extras.length) { const dir = freeName(path.dirname(r.filePath), path.parse(r.filePath).name + ' - gambar'); fs.mkdirSync(dir); for (const x of extras) fs.writeFileSync(path.join(dir, path.basename(x.name)), x.bytes); }
+  if (extras.length) { const dir = freeName(path.dirname(r.filePath), path.parse(r.filePath).name + say(' - gambar', ' - images')); fs.mkdirSync(dir); for (const x of extras) fs.writeFileSync(path.join(dir, path.basename(x.name)), x.bytes); }
   if (ext === 'pdf') remember(r.filePath);
   return { path: r.filePath, name: path.basename(r.filePath) };
 });
@@ -91,14 +96,14 @@ ipcMain.handle('saveTo', async (_e, file, bytes) => {
   await writeSafe(file, bytes);
 });
 ipcMain.handle('saveMany', async (_e, files, source) => {
-  const r = await dialog.showOpenDialog(win, { title: 'Pilih folder', defaultPath: near(source), properties: ['openDirectory', 'createDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: say('Pilih folder', 'Choose a folder'), defaultPath: near(source), properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return 0;
   for (const f of files) await writeSafe(freeName(r.filePaths[0], path.basename(f.name)), f.bytes);
   return files.length;
 });
 
 // Data aplikasi: catatan, tanda tangan, dan riwayat file yang pernah dibuka
-const dataFile = name => path.join(app.getPath('userData'), { notes: 'catatan.json', signature: 'tanda-tangan.txt', recent: 'riwayat.json' }[name]);
+const dataFile = name => path.join(app.getPath('userData'), { notes: 'catatan.json', signature: 'tanda-tangan.txt', recent: 'riwayat.json', settings: 'pengaturan.json' }[name]);
 const loadData = name => { try { return fs.readFileSync(dataFile(name), 'utf8'); } catch { return null; } };
 const recent = () => { try { return JSON.parse(loadData('recent')) || []; } catch { return []; } };
 function remember(file) { if (granted.has(file)) fs.writeFileSync(dataFile('recent'), JSON.stringify([file, ...recent().filter(f => f !== file)].slice(0, 500))); }
@@ -109,7 +114,37 @@ ipcMain.handle('store', async (_e, name, text) => {
 });
 ipcMain.on('grant', (_e, file) => { if (file) granted.add(file); }); // hanya dari File asli, lihat preload
 ipcMain.on('remember', (_e, file) => remember(file));
-ipcMain.handle('last', () => { const f = recent()[0]; return f && fs.existsSync(f) ? { path: f, name: path.basename(f) } : null; });
+ipcMain.handle('recent', () => recent().slice(0, 30).filter(f => fs.existsSync(f)).slice(0, 5).map(f => ({ path: f, name: path.basename(f), dir: path.basename(path.dirname(f)) })));
+
+// Pengaturan. Bahasa dipilih di installer dan disimpan di registry, supaya menu klik kanan ikut berubah.
+const REG = 'HKCU\\Software\\PinaPDF', VERB = 'HKCU\\Software\\Classes\\*\\shell\\PinaPDF.Combine', onWin = () => process.platform === 'win32' && app.isPackaged;
+const settings = () => { try { return JSON.parse(loadData('settings')) || {}; } catch { return {}; } };
+function readLang() {
+  if (onWin()) try { const m = execFileSync('reg', ['query', REG, '/v', 'Language'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).match(/REG_SZ\s+(\w+)/); if (m) return m[1] === 'id' ? 'id' : 'en'; } catch { /* belum ada */ }
+  return settings().lang === 'id' ? 'id' : 'en';
+}
+ipcMain.handle('settings', () => ({ donated: !!settings().donated, updated: process.argv.includes('--updated') }));
+ipcMain.handle('setting', async (_e, key, value) => {
+  if (!['lang', 'donated'].includes(key)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
+  if (key === 'lang') { lang = value === 'id' ? 'id' : 'en'; if (onWin()) { execFile('reg', ['add', REG, '/v', 'Language', '/d', lang, '/f'], { windowsHide: true }, () => {}); execFile('reg', ['query', VERB], { windowsHide: true }, e => { if (!e) execFile('reg', ['add', VERB, '/ve', '/d', say('Combine dengan PinaPDF', 'Combine with PinaPDF'), '/f'], { windowsHide: true }, () => {}); }); } }
+});
+ipcMain.on('reload', () => { ready = false; const o = win; createWindow(); o.destroy(); });
+ipcMain.on('saweria', () => shell.openExternal('https://saweria.co/reksayp'));
+
+// Update dari GitHub Releases. Diunduh hanya bila pengguna setuju.
+let updater = null, token = null, offered = null;
+const notesOf = n => (Array.isArray(n) ? n.map(x => x.note).join('\n') : String(n || '')).replace(/<\/(li|p|h\d)>|<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').split('\n').map(l => l.replace(/^[\s*#-]+/, '').trim()).filter(Boolean).slice(0, 12);
+async function check() {
+  if (!updater) return 'none'; try { const r = await updater.checkForUpdates(); if (!r?.isUpdateAvailable) return 'none'; offered = r.updateInfo.version; win?.webContents.send('update', { version: offered, notes: notesOf(r.updateInfo.releaseNotes), current: app.getVersion() }); return 'found'; } catch { return 'error'; }
+}
+function startUpdates() {
+  if (!app.isPackaged || updater) return; updater = require('electron-updater').autoUpdater; updater.autoDownload = false; updater.autoInstallOnAppQuit = false; updater.logger = null; updater.on('error', () => {});
+  updater.on('download-progress', p => win?.webContents.send('progress', p.percent / 100)); setTimeout(check, 4000); setInterval(() => { if (!offered) check(); }, 6 * 3600e3);
+}
+ipcMain.handle('updateCheck', check);
+ipcMain.handle('updateDownload', async () => { const { CancellationToken } = require('electron-updater'); token = new CancellationToken(); try { await updater.downloadUpdate(token); return true; } catch { return false; } });
+ipcMain.on('updateCancel', () => token?.cancel());
+ipcMain.on('updateInstall', () => { dirty = 0; setImmediate(() => updater.quitAndInstall(true, true)); });
 ipcMain.handle('reopen', async (_e, file) => {
   if (!granted.has(file) && !recent().includes(file)) return null;
   try { const b = await fs.promises.readFile(file); granted.add(file); return b; } catch { return null; }

@@ -1,3 +1,5 @@
+import { tr } from './i18n.js';
+export { tr };
 export const $ = id => document.getElementById(id);
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const icon = id => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), u = document.createElementNS(n, 'use'); s.setAttribute('class', 'i'); u.setAttribute('href', '#i-' + id); s.append(u); return s; };
@@ -28,12 +30,13 @@ addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 addEventListener('blur', closeMenu);
 
 // Dialog. Tombol: [label, nilai, kelas]. Hasil: nilai tombol, atau null bila ditutup.
-export function modal(title, body, buttons, { wide } = {}) {
+export function modal(title, body, buttons, { wide, cls } = {}) {
   return new Promise(res => {
-    const d = el('dialog', wide ? 'wide' : ''), f = el('form'), row = el('div', 'acts'); f.method = 'dialog'; let out = null;
+    const d = el('dialog', wide ? 'wide' : cls || ''), f = el('form'), row = el('div', 'acts'); f.method = 'dialog'; let out = null;
+    const pick = v => { if (typeof v === 'function') return v(); out = v; d.close(); }; // tombol berupa fungsi tidak menutup dialog
     const main = buttons.find(b => b[2] === 'main');
-    for (const [label, value, cls] of buttons) row.append(btn(label, () => { out = value; d.close(); }, cls || 'line'));
-    f.onsubmit = e => { e.preventDefault(); if (main) { out = main[1]; d.close(); } };
+    for (const [label, value, cls] of buttons) row.append(btn(label, () => pick(value), cls || 'line'));
+    f.onsubmit = e => { e.preventDefault(); if (main) pick(main[1]); };
     f.append(el('h2', '', title), ...[body].flat().map(b => typeof b === 'string' ? el('p', '', b) : b), row); d.append(f); document.body.append(d);
     d.onclose = () => { d.remove(); res(out); }; d.showModal(); (d.querySelector('input:not([type=checkbox]),select,textarea') || d.querySelector('.main') || d.querySelector('button')).focus();
   });
@@ -43,7 +46,7 @@ export function select(opts, value) { const s = el('select'); for (const [v, t] 
 export function check(label, on) { const l = el('label', 'chk'), i = el('input'); i.type = 'checkbox'; i.checked = on; l.append(i, label); l.input = i; return l; }
 export function progress(text) {
   const d = el('dialog'), p = el('progress'), t = el('p', '', text), c = { cancelled: false }; p.max = 1; p.value = 0;
-  const b = btn('Batal', () => { c.cancelled = true; b.disabled = true; }, 'line'), row = el('div', 'acts'); row.append(b); d.append(t, p, row); d.oncancel = e => { e.preventDefault(); c.cancelled = true; }; document.body.append(d); d.showModal();
+  const b = btn(tr`Batal`, () => { c.cancelled = true; b.disabled = true; }, 'line'), row = el('div', 'acts'); row.append(b); d.append(t, p, row); d.oncancel = e => { e.preventDefault(); c.cancelled = true; }; document.body.append(d); d.showModal();
   c.set = (v, s) => { p.value = v; if (s) t.textContent = s; }; c.done = () => { d.close(); d.remove(); }; return c;
 }
 

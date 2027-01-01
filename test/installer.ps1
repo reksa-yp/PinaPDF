@@ -13,6 +13,7 @@ function Stop-App { Get-Process PinaPDF -ErrorAction SilentlyContinue | Stop-Pro
 
 $setup = (Get-ChildItem dist\PinaPDF-Setup-*.exe)[0].FullName
 Start-Process $setup -ArgumentList '/S' -Wait
+Stop-App
 $key = 'Registry::HKEY_CURRENT_USER\Software\Classes\*\shell\PinaPDF.Combine'
 if (-not (Test-Path -LiteralPath $key)) { Fail 'menu klik kanan tidak terdaftar' }
 $cmd = (Get-Item -LiteralPath "$key\command").GetValue('')
@@ -28,23 +29,39 @@ Add-Type -AssemblyName System.Drawing
 Set-Content "$dir\catatan.txt" 'Halo'
 Set-Content "$dir\lain.zip" 'bukan untuk digabung'
 
+$menu = 'Combine with PinaPDF' # bawaan: bahasa Inggris
 $shell = New-Object -ComObject Shell.Application
 $folder = $shell.NameSpace($dir)
 $names = { param($n) @($folder.ParseName($n).Verbs() | ForEach-Object Name) }
-if ((& $names 'foto 1.jpg') -notcontains 'Combine dengan PinaPDF') { Fail 'menu tidak muncul di JPG' }
-if ((& $names 'catatan.txt') -notcontains 'Combine dengan PinaPDF') { Fail 'menu tidak muncul di TXT' }
-if ((& $names 'lain.zip') -contains 'Combine dengan PinaPDF') { Fail 'menu muncul di ZIP' }
+if ((& $names 'foto 1.jpg') -notcontains $menu) { Fail 'menu tidak muncul di JPG' }
+if ((& $names 'catatan.txt') -notcontains $menu) { Fail 'menu tidak muncul di TXT' }
+if ((& $names 'lain.zip') -contains $menu) { Fail 'menu muncul di ZIP' }
 Write-Host 'OK: menu muncul hanya di jenis file yang didukung'
 
 # 20 JPG + 1 TXT dipilih sekaligus, lalu klik menu
 $items = $folder.Items(); $items.Filter(0x40, '*.jpg;*.txt')
 Write-Host "Dipilih: $($items.Count) file"
 $items.InvokeVerbEx('PinaPDF.Combine')
-Wait-Title 'Gabung 21 file - PinaPDF'
+Wait-Title 'Combine 21 files - PinaPDF'
 
 # Saat aplikasi sudah terbuka, pilihan berikutnya ditambahkan ke daftar
 $folder.ParseName('foto 3.jpg').InvokeVerbEx('PinaPDF.Combine')
-Wait-Title 'Gabung 22 file - PinaPDF'
+Wait-Title 'Combine 22 files - PinaPDF'
+Stop-App
+
+# Bahasa Indonesia yang pernah dipilih tetap dipakai setelah pasang ulang
+Set-ItemProperty 'HKCU:\Software\PinaPDF' Language id
+Start-Process $setup -ArgumentList '/S' -Wait
+Stop-App
+if ((Get-Item -LiteralPath $key).GetValue('') -ne 'Combine dengan PinaPDF') { Fail 'menu tidak ikut bahasa Indonesia' }
+$folder.ParseName('foto 3.jpg').InvokeVerbEx('PinaPDF.Combine')
+Wait-Title 'Gabung 1 file - PinaPDF'
+Stop-App
+
+node test/update.test.mjs $app
+if ($LASTEXITCODE) { Fail 'update' }
+if ((Get-ItemProperty 'HKCU:\Software\PinaPDF').Language -ne 'id') { Fail 'bahasa berubah setelah update' }
+Write-Host 'OK: bahasa tetap setelah update'
 Stop-App
 
 $un = Get-ChildItem $app -Filter 'Uninstall*.exe'

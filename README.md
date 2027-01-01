@@ -1,56 +1,54 @@
+<img src="build/logo.png" width="160" alt="PinaPDF">
+
 # PinaPDF
 
-Aplikasi Windows untuk membaca PDF dan menggabungkan beberapa file menjadi satu PDF. Semua diproses di komputer sendiri, tanpa internet.
+Free PDF reader, editor and file combiner for Windows. Files are processed on your own computer. The internet is only used to check for updates.
 
-## Fitur
+Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa Indonesia bisa dipilih saat memasang atau lewat tombol bahasa di aplikasi.
 
-- **Baca PDF:** tab, thumbnail, zoom (Ctrl + roda mouse), cari teks, penanda halaman terakhir, PDF berkata sandi.
-- **Kelola halaman:** pilih beberapa thumbnail, susun dengan menyeret, putar, hapus, potong, salin, tempel, gandakan, sisipkan PDF lain, urungkan dan ulangi.
-- **Pisah:** tandai titik potong di antara thumbnail, lalu simpan menjadi beberapa PDF.
-- **Edit:** klik teks yang ada untuk mengubahnya, tambah teks, gambar, kotak, garis, dan penutup. Teks lama dihapus dari isi PDF saat disimpan.
-- **Coretan:** pena, stabilo, penghapus, dan tanda tangan (ditulis atau dari foto).
-- **OCR:** mengenali teks Indonesia dan Inggris pada hasil scan, tanpa internet.
-- **Ratakan:** menyimpan salinan yang halamannya sudah menjadi gambar.
-- **Catatan:** kumpulkan teks dan snapshot per topik dengan warna dan sumber, lalu ekspor ke Word atau TXT.
-- **Cetak:** pratinjau, rentang halaman, 1-16 halaman per lembar, margin, bolak-balik, hitam putih.
-- **Gabung file:** PDF, JPG, PNG, WebP, GIF, BMP, dan TXT. Urutan bisa diseret, halaman bisa dipilih (`1-3, 5`).
-- **Menu klik kanan:** pilih beberapa file di File Explorer, klik kanan, **Combine dengan PinaPDF**. Di Windows 11 menunya ada di **Show more options** (Shift + klik kanan).
+## Features
 
-## Batasan
+- **Read:** tabs, thumbnails, zoom, text search, bookmarks, password-protected PDFs, printing.
+- **Edit:** click existing text to change it, add text, images, boxes, lines and covers, pen, highlighter, signature.
+- **Pages:** select, reorder, rotate, delete, duplicate, insert and split.
+- **Reduce size:** compresses images in three levels. Text stays sharp and searchable.
+- **OCR:** recognizes Indonesian and English text in scans, offline.
+- **Combine:** PDF, JPG, PNG, WebP, GIF, BMP and TXT. Select files in File Explorer, right-click, **Combine with PinaPDF**. On Windows 11 it is under **Show more options** (Shift + right-click).
+- **Notes:** collect text and snapshots by topic and export them to Word or TXT.
 
-- PDF yang dikunci hanya bisa dibaca, tidak bisa diubah atau digabung.
-- Edit teks bekerja per baris dan memakai Arial, Times New Roman, atau Courier New yang lebarnya disesuaikan dengan font asli. Huruf non-Latin belum didukung.
-- Penutup menghapus teks di bawahnya, tetapi tidak menghapus gambar di bawahnya. Untuk hasil scan, pakai Ratakan sesudahnya.
-- Setelah PDF disimpan, ditutup, dan dibuka lagi, coretan dan tanda tangan sudah menyatu dengan halaman dan tidak bisa dihapus dengan Penghapus.
-- Bila halaman disusun ulang, dihapus, atau digabung, daftar isi (outline) dan formulir isian PDF asal tidak ikut.
-- Tanda tangan berupa gambar, bukan tanda tangan digital bersertifikat.
+## Limits
 
-## Menjalankan dari kode
+- Locked PDFs can be read, not changed or combined.
+- Text editing works line by line and uses Arial, Times New Roman or Courier New, adjusted to the original width. Non-Latin text is not supported yet.
+- A cover removes the text below it, not images below it. For scans, use Flatten afterwards.
+- After saving and reopening, strokes, signatures and shapes are part of the page.
+- Reordering, deleting or combining pages drops the outline and form fields of the source PDF.
+- Signatures are images, not certified digital signatures.
+
+## Run from source
 
 ```
 npm install
 npm start
 ```
 
-## Membuat installer
+## Build and release
 
-Setiap push ke `main` membuat dan menguji installer di GitHub Actions. Hasilnya ada di tab **Actions**, bagian **Artifacts**. Untuk menerbitkannya di halaman Releases, samakan `version` di `package.json` lalu kirim tag:
+Every push to `main` builds and tests the installer in GitHub Actions. To release, update `version` in `package.json` and `RELEASE_NOTES.md`, then push a matching tag. Installed copies will offer the update.
 
 ```
-git tag v0.1.0
-git push origin v0.1.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-Membuat sendiri di Windows: `helper\build.cmd`, lalu `npm run dist`. Hasilnya di folder `dist`.
-
-## Susunan
-
-| Folder | Isi |
+| Folder | Contents |
 | --- | --- |
-| `electron/` | Jendela aplikasi, akses file, dan penyimpanan |
-| `renderer/` | Tampilan, pembaca, dan penggabung |
-| `helper/` | Program kecil pengumpul file dari menu klik kanan |
-| `build/` | Ikon dan pendaftaran menu klik kanan di installer |
-| `test/` | Uji aplikasi dan uji installer |
+| `electron/` | Window, file access, settings and updates |
+| `renderer/` | Interface. Text lives in the code in Indonesian, English in `js/en.js` |
+| `helper/` | Collects the files chosen in the right-click menu |
+| `build/` | Logo and installer |
+| `test/` | App, translation, installer and update tests |
 
-Memakai [Electron](https://www.electronjs.org), [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org) (MIT), [Tesseract.js](https://tesseract.projectnaptha.com) (Apache 2.0), dan [docx](https://docx.js.org) (MIT).
+Uses [Electron](https://www.electronjs.org), [PDF.js](https://mozilla.github.io/pdf.js/) and [Tesseract.js](https://tesseract.projectnaptha.com) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org), [docx](https://docx.js.org) and [electron-updater](https://www.electron.build/auto-update) (MIT), and the Onest and Gabarito fonts (OFL).
+
+Powered by ASKER. Support the developer: [saweria.co/reksayp](https://saweria.co/reksayp)

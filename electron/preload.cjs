@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer: ipc, webUtils } = require('electron');
+const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1];
 contextBridge.exposeInMainWorld('pinapdf', {
+  lang: arg('pina-lang'),
+  version: arg('pina-version'),
   onFiles: fn => { ipc.on('files', (_e, req) => fn(req)); ipc.send('ready'); },
   onCloseRequest: fn => ipc.on('close-request', () => fn()),
   closeNow: () => ipc.send('close-now'),
@@ -8,7 +11,17 @@ contextBridge.exposeInMainWorld('pinapdf', {
   remember: file => ipc.send('remember', file),
   read: file => ipc.invoke('read', file),
   reopen: file => ipc.invoke('reopen', file),
-  last: () => ipc.invoke('last'),
+  recent: () => ipc.invoke('recent'),
+  settings: () => ipc.invoke('settings'),
+  setting: (key, value) => ipc.invoke('setting', key, value),
+  reload: () => ipc.send('reload'),
+  saweria: () => ipc.send('saweria'),
+  onUpdate: fn => ipc.on('update', (_e, u) => fn(u)),
+  onProgress: fn => { ipc.removeAllListeners('progress'); ipc.on('progress', (_e, v) => fn(v)); },
+  updateCheck: () => ipc.invoke('updateCheck'),
+  updateDownload: () => ipc.invoke('updateDownload'),
+  updateCancel: () => ipc.send('updateCancel'),
+  updateInstall: () => ipc.send('updateInstall'),
   saveAs: (name, bytes, source, extras) => ipc.invoke('saveAs', name, bytes, source, extras),
   saveTo: (file, bytes) => ipc.invoke('saveTo', file, bytes),
   saveMany: (files, source) => ipc.invoke('saveMany', files, source),
