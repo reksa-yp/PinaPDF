@@ -1,10 +1,10 @@
 // Menjalankan server/src/worker.js secara lokal dengan SQLite bawaan Node sebagai pengganti Cloudflare D1.
 import http from 'node:http'; import { createHmac } from 'node:crypto'; import { DatabaseSync } from 'node:sqlite'; import assert from 'node:assert/strict'; import { pathToFileURL } from 'node:url';
-import fs from 'node:fs'; const src = fs.readFileSync(new URL('../server/src/worker.js', import.meta.url), 'utf8'), { default: worker, findCode } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+import worker, { findCode } from '../server/src/worker.js';
 const KEY = 'stream-key-uji', ADMIN = 'kunci-admin-uji-123';
 export async function server() {
   const db = new DatabaseSync(':memory:'), stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), run: async () => db.prepare(sql).run(...args), first: async () => db.prepare(sql).get(...args) ?? null, all: async () => ({ results: db.prepare(sql).all(...args) }) }), DB = { prepare: stmt, batch: async l => Promise.all(l.map(s => s.all())) };
-  const s = http.createServer(async (q, r) => { const body = []; for await (const c of q) body.push(c); const res = await worker.fetch(new Request('http://x' + q.url, { method: q.method, headers: q.headers, body: body.length ? Buffer.concat(body) : undefined }), { DB, SAWERIA_STREAM_KEY: KEY, ADMIN_KEY: ADMIN }); r.writeHead(res.status, Object.fromEntries(res.headers)); r.end(await res.text()); });
+  const s = http.createServer(async (q, r) => { const body = []; for await (const c of q) body.push(c); const res = await worker.fetch(new Request('http://x' + q.url, { method: q.method, headers: q.headers, body: body.length ? Buffer.concat(body) : undefined }), { DB, SAWERIA_STREAM_KEY: KEY, ADMIN_KEY: ADMIN }); r.writeHead(res.status, Object.fromEntries(res.headers)); r.end(Buffer.from(await res.arrayBuffer())); });
   await new Promise(r => s.listen(0, '127.0.0.1', r)); return { url: `http://127.0.0.1:${s.address().port}`, close: () => s.close() };
 }
 let n = 0; export async function donate(url, message, key = KEY) {
@@ -17,5 +17,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   assert.deepEqual(await cek('PINA-7K3F-9QXM'), { ok: false }); assert.equal((await fetch(url + '/saweria', { method: 'POST', body: '{}' })).status, 401); assert.equal(await donate(url, 'PINA-7K3F-9QXM', 'salah'), 403); assert.deepEqual(await cek('PINA-7K3F-9QXM'), { ok: false });
   assert.equal(await donate(url, 'semoga sukses pina-7k3f-9qxm'), 200); assert.deepEqual(await cek('PINA-7K3F-9QXM'), { ok: true }); assert.equal(await donate(url, 'lupa kode'), 200);
   assert.equal((await admin('/admin/data', 'salah')).status, 401); const d = await (await admin('/admin/data', ADMIN)).json(); assert.equal(d.jumlah, 1); assert.equal(d.tanpaKode[0].pesan, 'lupa kode'); assert.ok(!JSON.stringify(d).includes('budi@'));
-  assert.equal((await admin('/admin/konfirmasi', ADMIN, { kode: 'PINA-AAAA-BBBB' })).status, 200); assert.deepEqual(await cek('PINA-AAAA-BBBB'), { ok: true }); close(); console.log('Server donasi lulus uji');
+  assert.equal((await admin('/admin/konfirmasi', ADMIN, { kode: 'PINA-AAAA-BBBB', id: d.tanpaKode[0].id })).status, 200); const d2 = await (await admin('/admin/data', ADMIN)).json(); assert.deepEqual([d2.jumlah, d2.total, d2.tanpaKode.length], [2, 50000, 0]); assert.equal((await admin('/admin/hapus', 'salah', { id: 'x' })).status, 401); const man = await (await fetch(url + '/admin.webmanifest')).json(); assert.equal(man.display, 'standalone'); assert.equal((await fetch(url + man.icons[0].src)).headers.get('content-type'), 'image/png'); assert.deepEqual(await cek('PINA-AAAA-BBBB'), { ok: true }); close(); console.log('Server donasi lulus uji');
 }

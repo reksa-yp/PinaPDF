@@ -15,6 +15,10 @@ Program kecil untuk Cloudflare Workers (paket gratis). Saweria memberi tahu prog
 
 Selama `donationServer` kosong, PinaPDF memakai tombol "Saya sudah donasi" tanpa pengecekan.
 
+## Aplikasi admin
+
+Buka `/admin` di alamat server. Di Chrome atau Edge, klik **Pasang aplikasi**. Di iPhone, buka lewat Safari, tekan Bagikan, lalu **Tambah ke Layar Utama**.
+
 ## Donatur lupa menulis kode
 
 Donasinya muncul di `/admin`. Minta kode dari pop up PinaPDF miliknya, lalu isi di halaman itu.

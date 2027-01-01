@@ -3,6 +3,7 @@
 import * as pdfjs from '../lib/pdf.min.js';
 import { el, uid } from './ui.js';
 import { eraseText } from './erase.js';
+import { dropImages, stampImage } from './images.js';
 const LIB = new URL('../lib/', import.meta.url).href;
 pdfjs.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.js';
 export { pdfjs, LIB };
@@ -20,7 +21,7 @@ export async function openSource(bytes, onPassword) {
   return { pdf, bytes, proxies, locked: perms !== null, canPrint: perms === null || perms.includes(4), images: {} };
 }
 export const pagesOf = src => src.proxies.map((_, i) => ({ id: uid(), src, i, rot: 0, ann: [], ocr: null }));
-export const proxy = P => P.src.proxies[P.i];
+export const proxy = P => P.view || P.src.proxies[P.i]; // view: tampilan halaman setelah gambarnya dikeluarkan
 export const rotation = P => (proxy(P).rotate + P.rot) % 360;
 export const viewport = (P, scale) => proxy(P).getViewport({ scale, rotation: rotation(P) });
 
@@ -74,8 +75,8 @@ export async function pageText(P) { // urutan string yang sama dengan lapisan te
 
 export const report = { left: false }; // true bila ada teks asli yang hanya tertutup, tidak terhapus
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-async function stamp(out, page, P, fonts) {
-  if (!P.ann.length && !P.ocr) return;
+async function stamp(out, page, P, fonts, same) {
+  if (!P.ann.length && !P.ocr && !P.cut) return; if (P.cut) dropImages(out, page, P.cut);
   const ctx = out.context, node = page.node; node.normalize();
   const gone = P.ann.filter(a => a.cover || (a.t === 'rect' && a.fill)).map(a => a.cover || a); // teks di bawah editan dan penutup benar-benar dihapus dari PDF
   if (gone.length) { let hits; try { hits = await eraseText(out, page, gone); } catch (x) { console.warn('hapus teks:', x.message); hits = gone.map(() => 0); } if (P.ann.filter(a => a.cover).some(a => !hits[gone.indexOf(a.cover)])) report.left = true; }
@@ -105,14 +106,15 @@ async function stamp(out, page, P, fonts) {
     }
   }
   if (ops.length) page.pushOperators(...ops);
-  if (a.img) { fonts[a.img] ??= await (a.img.startsWith('data:image/jpeg') ? out.embedJpg(a.img) : out.embedPng(a.img)); page.drawImage(fonts[a.img], { x: a.x, y: a.y, width: a.w, height: a.h, rotate: degrees(a.ang) }); } }
+  if (a.from) await stampImage(out, page, a, fonts.copied ??= new Map(), same && a.from.src === P.src);
+  else if (a.img) { fonts[a.img] ??= await (a.img.startsWith('data:image/jpeg') ? out.embedJpg(a.img) : out.embedPng(a.img)); page.drawImage(fonts[a.img], { x: a.x, y: a.y, width: a.w, height: a.h, rotate: degrees(a.ang) }); } }
 }
 // Menulis daftar halaman menjadi byte PDF.
 // raster: fungsi P -> canvas bila halaman itu harus dijadikan gambar (Ratakan).
 export async function build(pages, { raster, onPage } = {}) {
   const src0 = pages[0].src; if (pages.some(P => P.src.locked)) throw new Error('locked');
   const same = pages.length === src0.proxies.length && pages.every((P, k) => P.src === src0 && P.i === k);
-  if (same && !raster && pages.every(P => !P.rot && !P.ann.length && !P.ocr)) return src0.bytes;
+  if (same && !raster && pages.every(P => !P.rot && !P.ann.length && !P.ocr && !P.cut)) return src0.bytes;
   report.left = false; const fonts = {}; let out, list;
   if (same && !raster) { out = await PDFDocument.load(src0.bytes, { updateMetadata: false }); list = out.getPages(); } // bookmark, form, dan metadata asli tetap ada
   else {
@@ -128,6 +130,6 @@ export async function build(pages, { raster, onPage } = {}) {
       else out.addPage(list[k]); onPage?.(k + 1);
     }
   }
-  for (const [k, P] of pages.entries()) if (!raster?.(P)) { if (P.rot) list[k].setRotation(degrees(rotation(P))); await stamp(out, list[k], P, fonts); }
+  for (const [k, P] of pages.entries()) if (!raster?.(P)) { if (P.rot) list[k].setRotation(degrees(rotation(P))); await stamp(out, list[k], P, fonts, same && !raster); }
   return out.save();
 }

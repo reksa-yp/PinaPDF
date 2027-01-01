@@ -75,7 +75,7 @@ export function commit(d, pages, page) {
 }
 function apply(d, pages, page) {
   const old = d.pages; d.pages = pages; const alive = new Set(pages.map(P => P.id)); for (const id of d.sel) if (!alive.has(id)) d.sel.delete(id);
-  const light = old.length === pages.length && pages.every((P, i) => P.src === old[i].src && P.i === old[i].i && P.rot === old[i].rot && P.ocr === old[i].ocr);
+  const light = old.length === pages.length && pages.every((P, i) => P.src === old[i].src && P.i === old[i].i && P.rot === old[i].rot && P.ocr === old[i].ocr && P.view === old[i].view);
   if (page) { d.page = page; d.top = 0; } d.page = Math.min(d.page, pages.length); if (d !== S.cur) return chrome();
   if (light) { for (const e of box.children) if (pages[e.dataset.i] !== old[e.dataset.i]) paint(e); if (page) goTo(page, true); } else { d.hits = []; d.hit = -1; layout(); }
   chrome(); on.pages.forEach(f => f(d));

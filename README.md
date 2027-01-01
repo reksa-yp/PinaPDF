@@ -9,7 +9,7 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 ## Features
 
 - **Read:** tabs, thumbnails, zoom, text search, bookmarks, password-protected PDFs, printing.
-- **Edit:** click existing text to change it, add text, images, boxes, lines and covers, pen, highlighter, signature.
+- **Edit:** click existing text to change it, drag text and images to move them, add or delete images, add text, boxes, lines and covers, pen, highlighter, signature.
 - **Pages:** select, reorder, rotate, delete, duplicate, insert and split.
 - **Reduce size:** compresses images in three levels. Text stays sharp and searchable.
 - **OCR:** recognizes Indonesian and English text in scans, offline.
@@ -22,6 +22,7 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 - Text editing works line by line and uses Arial, Times New Roman or Courier New, adjusted to the original width. Non-Latin text is not supported yet.
 - A cover removes the text below it, not images below it. For scans, use Flatten afterwards.
 - After saving and reopening, strokes, signatures and shapes are part of the page.
+- Images inside grouped graphics, and images that fill the whole page, cannot be moved.
 - Reordering, deleting or combining pages drops the outline and form fields of the source PDF.
 - Signatures are images, not certified digital signatures.
 
