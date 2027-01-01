@@ -1,10 +1,11 @@
 // Konfirmasi donasi PinaPDF, dijalankan di Cloudflare Workers.
 //   POST /saweria        dipanggil Saweria setiap ada donasi
 //   GET  /cek?kode=...   dipanggil PinaPDF: apakah kode PC ini sudah berdonasi?
+//   POST /saran          kotak saran di PinaPDF
 //   GET  /admin          aplikasi admin: daftar donatur dan konfirmasi manual. Bisa dipasang di PC dan HP.
 import { ADMIN, MANIFEST, WORKER } from './admin.js';
 import { ICONS } from './icons.js';
-const TABLES = ['CREATE TABLE IF NOT EXISTS donatur (kode TEXT PRIMARY KEY, waktu TEXT, nominal INTEGER, cara TEXT)', 'CREATE TABLE IF NOT EXISTS tanpa_kode (id TEXT PRIMARY KEY, waktu TEXT, nominal INTEGER, nama TEXT, pesan TEXT)'];
+const TABLES = ['CREATE TABLE IF NOT EXISTS donatur (kode TEXT PRIMARY KEY, waktu TEXT, nominal INTEGER, cara TEXT)', 'CREATE TABLE IF NOT EXISTS tanpa_kode (id TEXT PRIMARY KEY, waktu TEXT, nominal INTEGER, nama TEXT, pesan TEXT)', 'CREATE TABLE IF NOT EXISTS saran (id TEXT PRIMARY KEY, waktu TEXT, jenis TEXT, pesan TEXT, kontak TEXT, versi TEXT, asal TEXT)'];
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const enc = new TextEncoder(), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 // Kode: PINA-XXXX-XXXX. Spasi, tanda hubung, dan huruf kecil dari donatur tetap diterima.
@@ -34,11 +35,17 @@ export default {
         else await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO tanpa_kode (id, waktu, nominal, nama, pesan) VALUES (?, ?, ?, ?, ?)').bind(String(d.id), waktu, nominal, String(d.donator_name || '').slice(0, 80), String(d.message || '').slice(0, 300)), env.DB.prepare('DELETE FROM tanpa_kode WHERE waktu < ?').bind(new Date(Date.now() - 90 * 864e5).toISOString())]);
         return json({ ok: true, kode: !!kode });
       }
+      if (route === 'POST /saran') {
+        let d; try { d = JSON.parse((await req.text()).slice(0, 12000)); } catch { return json({ error: 'bukan JSON' }, 400); } const cut = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n), pesan = cut(d?.pesan, 2000); if (pesan.length < 3) return json({ error: 'kosong' }, 400);
+        await ready(env.DB); const now = Date.now(), jam = new Date(now - 36e5).toISOString(), asal = hex(await crypto.subtle.digest('SHA-256', enc.encode(`${env.ADMIN_KEY}|${new Date(now).toISOString().slice(0, 10)}|${req.headers.get('CF-Connecting-IP')}`))).slice(0, 16); // alamat IP tidak disimpan, hanya sidik hariannya untuk membatasi spam
+        const [a, b] = await env.DB.batch([env.DB.prepare('SELECT COUNT(*) AS n FROM saran WHERE asal = ? AND waktu > ?').bind(asal, jam), env.DB.prepare('SELECT COUNT(*) AS n FROM saran WHERE waktu > ?').bind(jam)]); if (a.results[0].n >= 5 || b.results[0].n >= 200) return json({ error: 'terlalu sering' }, 429);
+        await env.DB.prepare('INSERT INTO saran (id, waktu, jenis, pesan, kontak, versi, asal) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), new Date(now).toISOString(), d.jenis === 'masalah' ? 'masalah' : 'saran', pesan, cut(d.kontak, 120), cut(d.versi, 40), asal).run(); return json({ ok: true });
+      }
       if (url.pathname.startsWith('/admin/')) {
         const key = req.headers.get('Authorization') || ''; if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 12 || !await same(key, 'Bearer ' + env.ADMIN_KEY)) return json({ error: 'Kunci admin salah.' }, 401); await ready(env.DB);
-        if (route === 'GET /admin/data') { const [a, b, c] = await env.DB.batch([env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(nominal), 0) AS total FROM donatur'), env.DB.prepare('SELECT * FROM tanpa_kode ORDER BY waktu DESC LIMIT 100'), env.DB.prepare('SELECT * FROM donatur ORDER BY waktu DESC LIMIT 200')]); return json({ jumlah: a.results[0].n, total: a.results[0].total, tanpaKode: b.results, donatur: c.results }); }
+        if (route === 'GET /admin/data') { const [a, b, c, s] = await env.DB.batch([env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(nominal), 0) AS total FROM donatur'), env.DB.prepare('SELECT * FROM tanpa_kode ORDER BY waktu DESC LIMIT 100'), env.DB.prepare('SELECT * FROM donatur ORDER BY waktu DESC LIMIT 200'), env.DB.prepare('SELECT id, waktu, jenis, pesan, kontak, versi FROM saran ORDER BY waktu DESC LIMIT 200')]); return json({ saran: s.results, jumlah: a.results[0].n, total: a.results[0].total, tanpaKode: b.results, donatur: c.results }); }
         if (route === 'POST /admin/konfirmasi') { const q = await req.json(), kode = findCode(q.kode); if (!kode) return json({ error: 'Kode harus berbentuk PINA-XXXX-XXXX.' }, 400); const old = q.id ? await env.DB.prepare('SELECT waktu, nominal FROM tanpa_kode WHERE id = ?').bind(String(q.id)).first() : null; await confirm(env.DB, kode, old?.waktu || new Date().toISOString(), old?.nominal || 0, 'manual'); if (old) await env.DB.prepare('DELETE FROM tanpa_kode WHERE id = ?').bind(String(q.id)).run(); return json({ ok: true, kode }); }
-        if (route === 'POST /admin/hapus') { const q = await req.json(); await env.DB.prepare('DELETE FROM tanpa_kode WHERE id = ?').bind(String(q.id)).run(); return json({ ok: true }); }
+        if (route === 'POST /admin/hapus') { const q = await req.json(); await env.DB.prepare(`DELETE FROM ${q.dari === 'saran' ? 'saran' : 'tanpa_kode'} WHERE id = ?`).bind(String(q.id)).run(); return json({ ok: true }); }
       }
       return json({ error: 'tidak ada' }, 404);
     } catch (e) { console.error(e); return json({ error: 'server bermasalah' }, 500); }

@@ -23,6 +23,10 @@ Buka `/admin` di alamat server. Di Chrome atau Edge, klik **Pasang aplikasi**. D
 
 Donasinya muncul di `/admin`. Minta kode dari pop up PinaPDF miliknya, lalu isi di halaman itu.
 
+## Kotak saran
+
+Saran dan laporan masalah dari PinaPDF muncul di `/admin`. Satu pengguna dibatasi 5 kiriman per jam.
+
 ## Data yang disimpan
 
-Untuk donasi dengan kode: kode, waktu, dan nominal. Untuk donasi tanpa kode: nama, pesan, waktu, dan nominal, dihapus setelah 90 hari. Email tidak pernah disimpan.
+Untuk donasi dengan kode: kode, waktu, dan nominal. Untuk donasi tanpa kode: nama, pesan, waktu, dan nominal, dihapus setelah 90 hari. Email donatur tidak pernah disimpan. Untuk saran: isi pesan, kontak bila diisi, dan versi aplikasi. Alamat IP tidak disimpan.

@@ -1,7 +1,7 @@
 {
   "name": "pinapdf",
   "productName": "PinaPDF",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Free PDF reader, editor and file combiner for Windows",
   "author": "reksa-yp",
   "private": true,

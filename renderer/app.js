@@ -1,9 +1,10 @@
 import { tr, $, el, toast, modal } from './js/ui.js';
-import { S, on, openFiles, openBytes, show, closeDoc, save, undo, redo, openFind, zoomBy, setZoom, layout, title, dirty } from './js/reader.js';
+import { S, on, replaceDoc, openFiles, openBytes, show, closeDoc, save, undo, redo, openFind, zoomBy, setZoom, layout, title, dirty } from './js/reader.js';
 import { insertFiles, dropIndex, dropLine } from './js/thumbs.js';
 import { copySnap, setTool } from './js/tools.js';
 import './js/edit.js'; import './js/notes.js'; import './js/ocr.js'; import * as C from './js/compress.js';
-import { checkUpdate, languageMenu, onInstall, support } from './js/welcome.js'; import { print } from './js/print.js';
+import { help as openHelp } from './js/help.js';
+import { checkUpdate, languageMenu, onInstall, support, setFeedback } from './js/welcome.js'; import { print } from './js/print.js';
 import * as J from './js/join.js';
 
 const VIEWS = { read: 'vRead', join: 'vJoin', comp: 'vComp' }; let view = 'read';
@@ -12,16 +13,13 @@ let group = 'home'; const EDIT = ['edit', 'pen', 'mark', 'erase', 'sign'], tabs 
 function marks() { const r = !$('vRead').hidden; for (const b of tabs) b.setAttribute('aria-selected', r && b.dataset.rb === group); $('mJoin').setAttribute('aria-selected', view === 'join'); $('mComp').setAttribute('aria-selected', view === 'comp'); for (const g of document.querySelectorAll('.grp')) g.hidden = g.dataset.g !== group; document.body.dataset.g = group; }
 for (const b of tabs) b.onclick = () => { if (b.dataset.rb !== group && EDIT.includes($('pages').dataset.tool) && b.dataset.rb !== 'edit') setTool('text'); group = b.dataset.rb; mode('read'); };
 function mode(m) { view = m; for (const k in VIEWS) $(VIEWS[k]).hidden = k !== m; marks(); if (m === 'read' && S.cur) layout(); J.hooks.title(); }
-J.hooks.title = C.hooks.title = () => { const n = J.items.length, c = C.items.length; document.title = view === 'join' ? (n ? tr`Gabung ${n} file - PinaPDF` : tr`Gabung file - PinaPDF`) : view === 'comp' ? (c ? tr`Kompres ${c} file - PinaPDF` : tr`Kompres PDF - PinaPDF`) : title(); };
+J.hooks.title = C.hooks.title = () => { openButtons(); const n = J.items.length, c = C.items.length; document.title = view === 'join' ? (n ? tr`Gabung ${n} file - PinaPDF` : tr`Gabung file - PinaPDF`) : view === 'comp' ? (c ? tr`Kompres ${c} file - PinaPDF` : tr`Kompres PDF - PinaPDF`) : title(); };
 const adder = () => view === 'comp' ? C : J; // daftar yang sedang tampil
 J.hooks.open = r => { mode('read'); openBytes(r.name, r.bytes, null, { unsaved: true }); };
 const join = f => { mode('join'); J.addFiles(f); }, read = f => { mode('read'); openFiles(f, join); };
-$('mJoin').onclick = () => mode('join'); $('mComp').onclick = () => mode('comp'); $('bOpen').onclick = () => $('fRead').click(); $('fRead').onchange = e => { const f = [...e.target.files]; e.target.value = ''; read(f); };
+$('mJoin').onclick = () => mode('join'); $('bOpen').onclick = () => $('fRead').click(); $('fRead').onchange = e => { const f = [...e.target.files]; e.target.value = ''; read(f); };
 $('bSide').onclick = () => { $('side').hidden = !$('side').hidden; };
-function help() {
-  const t = el('dl'); for (const [k, v] of [['Ctrl O', tr`Buka file`], ['Ctrl S', tr`Simpan`], ['F12', tr`Simpan sebagai`], ['Ctrl P', tr`Cetak`], ['Ctrl W', tr`Tutup tab`], ['Ctrl Z, Ctrl Y', tr`Urungkan, ulangi`], ['Ctrl F', tr`Cari teks`], ['Ctrl + / - / 0', tr`Perbesar, perkecil, selebar layar`], [tr`Ctrl roda mouse`, tr`Zoom di posisi kursor`], ['Esc', tr`Kembali ke pilih teks`], [tr`Ctrl klik, Shift klik`, tr`Pilih beberapa thumbnail`], ['Ctrl A / X / C / V / D', tr`Di thumbnail: semua, potong, salin, tempel, gandakan`], ['Delete', tr`Di thumbnail: hapus halaman. Di Edit: hapus yang dipilih`], [tr`Shift saat menarik`, tr`Di Edit: garis lurus, ukuran gambar bebas`]]) t.append(el('dt', '', k), el('dd', '', v));
-  modal(tr`Tombol cepat`, [t, el('p', 'small', tr`PinaPDF versi ${window.pinapdf.version}. Powered by ASKER.`)], [[tr`Dukung pengembang`, () => { document.querySelector('dialog').close(); support(); }], [tr`Periksa update`, () => { document.querySelector('dialog').close(); checkUpdate(); }], [tr`Tutup`, 1, 'main']], { wide: true });
-}
+const help = tab => openHelp(typeof tab === 'string' ? tab : 'keys', { support, checkUpdate }); setFeedback(() => help('say'));
 $('bHelp').onclick = help;
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, reading = !$('vRead').hidden, typing = e.target.matches('input,textarea,select'), go = f => { e.preventDefault(); f(); };
@@ -39,7 +37,13 @@ addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); c
 addEventListener('drop', e => { if (!files(e)) return; e.preventDefault(); const f = [...e.dataTransfer.files], s = side(e), i = s && dropIndex(e); off(); s ? insertFiles(f, i) : view === 'read' ? read(f) : adder().addFiles(f); });
 
 // Kirim isi dokumen yang terbuka ke Gabung file atau Kompres PDF
-$('bOpt').onclick = async () => { const d = S.cur; if (!d) return mode('comp'); on.flush.forEach(f => f()); const { bytesOf } = await import('./js/reader.js'); let b; try { b = await bytesOf(d); } catch { return toast(tr`PDF ini dikunci, jadi hanya bisa dibaca.`); } mode('comp'); const k = C.items.findIndex(i => i.path && i.path === d.path); if (k >= 0) C.items.splice(k, 1); await C.addBytes(d.name, b, d.path); };
+// PDF yang sedang terbuka langsung masuk, termasuk perubahan yang belum disimpan. Tidak perlu dipilih lagi.
+async function addOpen(list, docs) {
+  on.flush.forEach(f => f()); const { bytesOf } = await import('./js/reader.js'); for (const d of docs) { if (!d || list.items.some(i => i.doc === d && i.rev === d.pages)) continue; let b; try { b = await bytesOf(d); } catch { toast(tr`${d.name} dikunci, jadi dilewati.`); continue; } const k = list.items.findIndex(i => i.doc === d || (d.path && i.path === d.path)); if (k >= 0) list.items.splice(k, 1); await list.addBytes(d.name, b, d.path); Object.assign(list.items.at(-1), { doc: d, rev: d.pages }); } openButtons();
+}
+const notIn = list => S.docs.filter(d => !list.items.some(i => i.doc === d && i.rev === d.pages)); function openButtons() { $('jOpen').hidden = !notIn(J).length; $('cOpen').hidden = !notIn(C).length; }
+const compress = async () => { mode('comp'); if (S.cur && !C.busy()) await addOpen(C, [S.cur]); }; $('bOpt').onclick = $('mComp').onclick = compress; $('jOpen').onclick = () => addOpen(J, notIn(J)); $('cOpen').onclick = () => addOpen(C, notIn(C));
+C.hooks.replaced = replaceDoc; C.hooks.docOf = it => S.docs.find(d => d === it.doc || (it.path && d.path === it.path));
 $('bToJoin').onclick = async () => { const d = S.cur, { bytesOf } = await import('./js/reader.js'); try { const b = await bytesOf(d); mode('join'); await J.addBytes(d.name, b, d.path); } catch { toast(tr`PDF ini dikunci, jadi tidak bisa digabung.`); } };
 
 if (innerWidth <= 720) $('side').hidden = true; marks(); show(null); J.drawList(); J.hooks.title();

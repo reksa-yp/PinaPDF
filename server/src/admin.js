@@ -1,5 +1,5 @@
 // Aplikasi admin donasi PinaPDF. Bisa dipasang di PC dan HP (PWA).
-export const MANIFEST = JSON.stringify({ name: 'PinaPDF Admin', short_name: 'PinaPDF Admin', description: 'Daftar donatur PinaPDF', lang: 'id', id: '/admin', start_url: '/admin', scope: '/', display: 'standalone', background_color: '#102f5e', theme_color: '#102f5e', icons: [192, 512].flatMap(n => ['any', 'maskable'].map(purpose => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
+export const MANIFEST = JSON.stringify({ name: 'PinaPDF Admin', short_name: 'PinaPDF Admin', description: 'Donatur dan saran PinaPDF', lang: 'id', id: '/admin', start_url: '/admin', scope: '/', display: 'standalone', background_color: '#102f5e', theme_color: '#102f5e', icons: [192, 512].flatMap(n => ['any', 'maskable'].map(purpose => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
 // Halaman admin selalu diambil dari internet. Salinannya hanya dipakai saat tidak ada koneksi; data donasi tidak pernah disimpan.
 export const WORKER = `const C = 'admin-1';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['/admin', '/icon-192.png']))); });
@@ -17,7 +17,7 @@ main{max-width:760px;margin:auto;padding:20px 16px calc(40px + env(safe-area-ins
 form{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}input:not([type=checkbox]){flex:1 1 200px;font:inherit;min-height:46px;padding:8px 14px;border:1px solid #c4cfdf;border-radius:12px;color:inherit;background:#fff}label{display:flex;gap:8px;align-items:center;flex-basis:100%;color:var(--mute)}input[type=checkbox]{width:20px;height:20px;accent-color:#2f8f4e}
 button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:#eef2f8;color:var(--ink);cursor:pointer}button.main{background:var(--mango)}button:focus-visible,input:focus-visible{outline:3px solid #1557a8;outline-offset:2px}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sum div{background:#eef2f8;border-radius:16px;padding:14px 18px;color:var(--mute)}.sum b{display:block;font-size:clamp(22px,6vw,30px);line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
-ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}li>div{flex:1 1 220px;overflow-wrap:anywhere}li b{display:block}li small{color:var(--mute);font-size:14px}li.new{background:#d9f0de;margin:0 -12px;padding:12px;border-radius:12px;border-color:transparent}.none{color:var(--mute)}
+ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}li>div{flex:1 1 220px;overflow-wrap:anywhere}li b{display:block}li b.say{font-weight:500;white-space:pre-wrap}li small{color:var(--mute);font-size:14px}li.new{background:#d9f0de;margin:0 -12px;padding:12px;border-radius:12px;border-color:transparent}.none{color:var(--mute)}
 #msg{min-height:24px;color:var(--ink);font-weight:600;margin:10px 0}#when{font-size:14px;margin-top:10px}
 </style></head><body>
 <header><img src="/icon-192.png" alt=""><h1>PinaPDF Admin</h1><button id="inst" hidden>Pasang aplikasi</button><button id="out" hidden>Keluar</button></header>
@@ -27,6 +27,7 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);paddin
 <div id="app" hidden>
 <div class="sum"><div><b id="n"></b>donatur terkonfirmasi</div><div><b id="t"></b>total lewat kode</div></div>
 <p id="when"></p>
+<h2>Saran dan masalah</h2><ul id="ide"></ul>
 <h2>Konfirmasi manual</h2><p>Untuk donatur yang lupa menulis kode. Minta kode dari pop up PinaPDF miliknya.</p>
 <form id="ok"><input id="kode" placeholder="PINA-XXXX-XXXX" aria-label="Kode donatur" autocapitalize="characters" autocomplete="off" required><button class="main">Konfirmasi</button></form>
 <h2>Donasi tanpa kode</h2><ul id="list"></ul>
@@ -42,10 +43,11 @@ async function call(p, b) { let r; try { r = await fetch(p, { method: b ? 'POST'
 const make = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; }, button = (x, f) => { const b = make('button', x); b.type = 'button'; b.onclick = f; return b; };
 function row(id, title, sub, acts) { const l = make('li', null, seen && !seen.has(id) ? 'new' : ''), d = make('div'); d.append(make('b', title), make('small', sub)); l.append(d, ...acts); return l; }
 async function load() {
-  const d = await call('/admin/data'); $('in').hidden = true; $('app').hidden = $('out').hidden = false; $('n').textContent = d.jumlah; $('t').textContent = rp(d.total); $('when').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID') + '. Halaman ini memeriksa donasi baru tiap 30 detik.';
+  const d = await call('/admin/data'); $('in').hidden = true; $('app').hidden = $('out').hidden = false; $('n').textContent = d.jumlah; $('t').textContent = rp(d.total); $('when').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID') + '. Halaman ini memeriksa donasi dan saran baru tiap 30 detik.';
   $('list').replaceChildren(...(d.tanpaKode.length ? d.tanpaKode.map(x => row(x.id, (x.nama || 'Tanpa nama') + ', ' + rp(x.nominal), tgl(x.waktu) + (x.pesan ? ' · ' + x.pesan : ''), [button('Konfirmasi', () => { pick = x.id; $('msg').textContent = 'Isi kode milik ' + (x.nama || 'donatur ini') + '.'; $('kode').focus(); }), button('Hapus', async () => { if (confirm('Hapus donasi ini dari daftar? Di Saweria tidak terhapus.')) act(() => call('/admin/hapus', { id: x.id }), 'Dihapus dari daftar.'); })])) : [make('li', 'Tidak ada.', 'none')]));
   $('done').replaceChildren(...(d.donatur.length ? d.donatur.map(x => row(x.kode, x.kode, tgl(x.waktu) + ' · ' + (x.nominal ? rp(x.nominal) : 'nominal tidak tercatat') + (x.cara === 'manual' ? ' · manual' : ''), [])) : [make('li', 'Belum ada.', 'none')]));
-  const now = new Set([...d.tanpaKode.map(x => x.id), ...d.donatur.map(x => x.kode)]); if (!seen) seen = now; if (document.visibilityState === 'visible') setTimeout(() => { seen = now; }, 20000);
+  $('ide').replaceChildren(...(d.saran.length ? d.saran.map(x => { const l = row(x.id, x.pesan, (x.jenis === 'masalah' ? 'Masalah' : 'Saran') + ' · ' + tgl(x.waktu) + (x.versi ? ' · PinaPDF ' + x.versi : '') + (x.kontak ? ' · Kontak: ' + x.kontak : ''), [button('Hapus', () => { if (confirm('Hapus saran ini?')) act(() => call('/admin/hapus', { id: x.id, dari: 'saran' }), 'Saran dihapus.'); })]); l.querySelector('b').className = 'say'; return l; }) : [make('li', 'Belum ada.', 'none')]));
+  const now = new Set([...d.saran.map(x => x.id), ...d.tanpaKode.map(x => x.id), ...d.donatur.map(x => x.kode)]); if (!seen) seen = now; if (document.visibilityState === 'visible') setTimeout(() => { seen = now; }, 20000);
 }
 let pick = null; async function act(f, done) { try { const r = await f(); await load(); $('msg').textContent = typeof done === 'function' ? done(r) : done; } catch (e) { $('msg').textContent = e.message; } }
 function leave(m) { key = ''; store.set('kunci', null); $('app').hidden = $('out').hidden = true; $('in').hidden = false; $('key').value = ''; $('msg').textContent = m || ''; }

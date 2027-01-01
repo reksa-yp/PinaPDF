@@ -92,7 +92,7 @@
 <main class="view vlist" id="vJoin" hidden>
 <div class="in">
 <div class="left">
-<div class="bar"><button class="line" id="jAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah file</button><button id="jSort">Urutkan nama</button><button id="jClear">Kosongkan</button></div>
+<div class="bar"><button class="line" id="jAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah file</button><button id="jOpen" hidden>Tambah PDF yang terbuka</button><button id="jSort">Urutkan nama</button><button id="jClear">Kosongkan</button></div>
 <ol id="list" class="list"></ol>
 </div>
 <section class="set" aria-label="Pengaturan hasil">
@@ -108,7 +108,7 @@
 <main class="view vlist" id="vComp" hidden>
 <div class="in">
 <div class="left">
-<div class="bar"><button class="line" id="cAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah file</button><button id="cClear">Kosongkan</button></div>
+<div class="bar"><button class="line" id="cAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah file</button><button id="cOpen" hidden>Tambah PDF yang terbuka</button><button id="cClear">Kosongkan</button></div>
 <ol id="cList" class="list"></ol>
 </div>
 <section class="set" aria-label="Pengaturan hasil">
@@ -117,6 +117,7 @@
 <label id="cMaxBox" for="cMax">Maksimal per file (MB)<input id="cMax" type="text" inputmode="decimal"></label>
 <button class="main go" id="cGo">Kompres</button>
 <button class="main go" id="cSave" hidden><svg class="i"><use href="#i-dl"/></svg><span>Simpan PDF</span></button>
+<button class="line" id="cOver" hidden>Ganti file asli</button>
 <button class="line" id="cAgain" hidden>Ubah pilihan</button>
 </section>
 </div>

@@ -69,6 +69,11 @@ export async function closeDoc(d) {
   const i = S.docs.indexOf(d); if (i < 0) return true; S.docs.splice(i, 1); if (d === S.cur) show(S.docs[Math.min(i, S.docs.length - 1)] || null); else chrome(); return true;
 }
 
+// Isi file di disk sudah diganti (misalnya setelah dikompres): muat ulang tab ini dari isi barunya.
+export async function replaceDoc(d, bytes) {
+  const src = await loadSource(d.name, bytes); if (!src) return; d.pages = d.saved = pagesOf(src); d.undo = []; d.redo = []; d.sel = new Set(); d.page = Math.min(d.page, d.pages.length); if (d === S.cur) show(d); else chrome();
+}
+
 // ---------- Perubahan, urungkan, simpan ----------
 export function commit(d, pages, page) {
   d.undo.push({ pages: d.pages, page: d.page }); if (d.undo.length > 100) d.undo.shift(); d.redo = []; apply(d, pages, page);

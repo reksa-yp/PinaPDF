@@ -145,6 +145,10 @@ ipcMain.handle('setting', async (_e, key, value) => {
 });
 ipcMain.on('reload', () => { ready = false; const o = win; createWindow(); o.destroy(); });
 ipcMain.on('saweria', () => shell.openExternal('https://saweria.co/reksayp'));
+ipcMain.on('web', () => shell.openExternal('https://asker.hdt-bersama.web.id/'));
+ipcMain.handle('feedback', async (_e, f) => { // 'ok', 'limit', atau 'error'
+  if (!DONATION) return 'error'; try { const r = await net.fetch(`${DONATION}/saran`, { method: 'POST', body: JSON.stringify({ jenis: f.jenis, pesan: f.pesan, kontak: f.kontak, versi: `${app.getVersion()} (${lang})` }), signal: AbortSignal.timeout(12000) }); return r.ok ? 'ok' : r.status === 429 ? 'limit' : 'error'; } catch { return 'error'; }
+});
 
 // Update dari GitHub Releases. Diunduh hanya bila pengguna setuju.
 let updater = null, token = null, offered = null;

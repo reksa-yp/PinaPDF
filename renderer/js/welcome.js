@@ -2,6 +2,7 @@
 import { tr, $, el, btn, toast, modal, menu, progress } from './ui.js';
 import { lang } from './i18n.js';
 const api = window.pinapdf; let donated = true; const idle = async () => { while (document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 700)); };
+let openFeedback = () => {}; export const setFeedback = f => { openFeedback = f; };
 let watch = 0; function thanks() { donated = true; clearInterval(watch); watch = 0; $('bSup').hidden = true; document.querySelector('dialog.sup')?.close(); toast(tr`Terima kasih atas dukungannya! Pesan ini tidak akan muncul lagi.`); }
 function waitDonation() { // setelah Saweria dibuka, cek tiap 6 detik selama 30 menit walau dialog sudah ditutup
   const until = Date.now() + 30 * 60e3; clearInterval(watch); watch = setInterval(async () => { if (Date.now() > until) { clearInterval(watch); watch = 0; } else if (await api.donationCheck() && !donated) thanks(); }, 6000);
@@ -16,6 +17,7 @@ export async function support(auto) {
     const two = el('div', 'how'), left = el('div'); left.append(q, p); two.append(left, ol); extra.push(two, el('p', 'small warn', tr`Tanpa kode, donasi Anda tidak bisa dikonfirmasi otomatis.`), state);
   }
   if (donated) extra.push(el('p', 'small ok', tr`Terima kasih, Anda sudah mendukung PinaPDF.`));
+  const say = el('p', 'small sayline'), [s1, s2] = tr`Punya saran atau menemukan masalah? ${'\u0000'}`.split('\u0000'); say.append(s1, btn(tr`Tulis di kotak saran`, () => { document.querySelector('dialog.sup')?.close(); openFeedback(); }, 'link'), s2 || ''); extra.push(say);
   const check = async () => { state.textContent = tr`Memeriksa donasi…`; const r = await api.donationCheck(); if (r) thanks(); else state.textContent = r === null ? tr`Tidak bisa memeriksa donasi. Cek koneksi internet.` : tr`Donasi dengan kode ini belum masuk. Coba lagi sebentar lagi.`; };
   const r = await modal(tr`Aplikasi ini gratis`, [head, tr`PinaPDF bisa dipakai tanpa biaya. Kalau aplikasi ini membantu, dukung pengembangannya lewat Saweria. Nominalnya bebas.`, ...(don ? [] : [q, p]), ...extra], [[donated ? tr`Tutup` : tr`Nanti saja`, null], ...(donated ? [] : [[tr`Saya sudah donasi`, don ? check : 'done']]), [don ? tr`Salin kode dan buka Saweria` : tr`Buka Saweria`, go, 'main']], { cls: don ? 'sup withcode' : 'sup' });
   if (r === 'done') { await api.setting('donated', true); thanks(); }

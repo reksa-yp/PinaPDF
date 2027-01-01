@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('pinapdf', {
   donationCheck: () => ipc.invoke('donationCheck'),
   copyText: t => ipc.invoke('copyText', t),
   reload: () => ipc.send('reload'),
+  web: () => ipc.send('web'),
+  feedback: f => ipc.invoke('feedback', f),
   saweria: () => ipc.send('saweria'),
   onUpdate: fn => ipc.on('update', (_e, u) => fn(u)),
   onProgress: fn => { ipc.removeAllListeners('progress'); ipc.on('progress', (_e, v) => fn(v)); },
