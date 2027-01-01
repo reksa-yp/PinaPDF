@@ -27,6 +27,14 @@ Donasinya muncul di `/admin`. Minta kode dari pop up PinaPDF miliknya, lalu isi 
 
 Saran dan laporan masalah dari PinaPDF muncul di `/admin`. Satu pengguna dibatasi 5 kiriman per jam.
 
+## Notifikasi Telegram
+
+Opsional. Donasi dan saran baru dikirim ke Telegram Anda.
+
+1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu salin token yang diberikan.
+2. Di Cloudflare, buka Worker ini, **Settings**, **Variables and Secrets**, lalu tambah `TELEGRAM_TOKEN` dengan jenis **Secret**. Jangan simpan token di repository.
+3. Di `/admin`, bagian **Notifikasi Telegram**, klik **Hubungkan Telegram** dan ikuti langkahnya.
+
 ## Data yang disimpan
 
-Untuk donasi dengan kode: kode, waktu, dan nominal. Untuk donasi tanpa kode: nama, pesan, waktu, dan nominal, dihapus setelah 90 hari. Email donatur tidak pernah disimpan. Untuk saran: isi pesan, kontak bila diisi, dan versi aplikasi. Alamat IP tidak disimpan.
+Untuk donasi dengan kode: kode, waktu, dan nominal. Untuk donasi tanpa kode: nama, pesan, waktu, dan nominal, dihapus setelah 90 hari. Email donatur tidak pernah disimpan. Untuk saran: isi pesan, kontak bila diisi, dan versi aplikasi. Alamat IP tidak disimpan. Bila Telegram aktif, nama dan pesan donatur serta isi saran juga dikirim ke chat Telegram Anda.

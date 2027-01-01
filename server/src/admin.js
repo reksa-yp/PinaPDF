@@ -18,7 +18,8 @@ form{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}input:not([type=checkbox
 button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:#eef2f8;color:var(--ink);cursor:pointer}button.main{background:var(--mango)}button:focus-visible,input:focus-visible{outline:3px solid #1557a8;outline-offset:2px}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sum div{background:#eef2f8;border-radius:16px;padding:14px 18px;color:var(--mute)}.sum b{display:block;font-size:clamp(22px,6vw,30px);line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
 ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}li>div{flex:1 1 220px;overflow-wrap:anywhere}li b{display:block}li b.say{font-weight:500;white-space:pre-wrap}li small{color:var(--mute);font-size:14px}li.new{background:#d9f0de;margin:0 -12px;padding:12px;border-radius:12px;border-color:transparent}.none{color:var(--mute)}
-#msg{min-height:24px;color:var(--ink);font-weight:600;margin:10px 0}#when{font-size:14px;margin-top:10px}
+a.main{display:inline-flex;align-items:center;font-weight:600;min-height:44px;padding:8px 16px;border-radius:12px;background:var(--mango);color:var(--ink);text-decoration:none}a.main:focus-visible{outline:3px solid #1557a8;outline-offset:2px}.acts{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:560px){li>div{flex-basis:100%}}
+#msg:not(:empty){position:sticky;top:0;z-index:2;background:#fff;padding:10px 0}#msg{min-height:24px;color:var(--ink);font-weight:600;margin:10px 0}#when{font-size:14px;margin-top:10px}
 </style></head><body>
 <header><img src="/icon-192.png" alt=""><h1>PinaPDF Admin</h1><button id="inst" hidden>Pasang aplikasi</button><button id="out" hidden>Keluar</button></header>
 <main>
@@ -32,6 +33,7 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);paddin
 <form id="ok"><input id="kode" placeholder="PINA-XXXX-XXXX" aria-label="Kode donatur" autocapitalize="characters" autocomplete="off" required><button class="main">Konfirmasi</button></form>
 <h2>Donasi tanpa kode</h2><ul id="list"></ul>
 <h2>Donatur terkonfirmasi</h2><ul id="done"></ul>
+<h2>Notifikasi Telegram</h2><p id="tgt"></p><div id="tgb" class="acts"></div>
 </div>
 <p id="ios" hidden>Untuk memasang di iPhone atau iPad: buka halaman ini di Safari, tekan tombol Bagikan, lalu pilih Tambah ke Layar Utama.</p>
 </main>
@@ -47,7 +49,16 @@ async function load() {
   $('list').replaceChildren(...(d.tanpaKode.length ? d.tanpaKode.map(x => row(x.id, (x.nama || 'Tanpa nama') + ', ' + rp(x.nominal), tgl(x.waktu) + (x.pesan ? ' · ' + x.pesan : ''), [button('Konfirmasi', () => { pick = x.id; $('msg').textContent = 'Isi kode milik ' + (x.nama || 'donatur ini') + '.'; $('kode').focus(); }), button('Hapus', async () => { if (confirm('Hapus donasi ini dari daftar? Di Saweria tidak terhapus.')) act(() => call('/admin/hapus', { id: x.id }), 'Dihapus dari daftar.'); })])) : [make('li', 'Tidak ada.', 'none')]));
   $('done').replaceChildren(...(d.donatur.length ? d.donatur.map(x => row(x.kode, x.kode, tgl(x.waktu) + ' · ' + (x.nominal ? rp(x.nominal) : 'nominal tidak tercatat') + (x.cara === 'manual' ? ' · manual' : ''), [])) : [make('li', 'Belum ada.', 'none')]));
   $('ide').replaceChildren(...(d.saran.length ? d.saran.map(x => { const l = row(x.id, x.pesan, (x.jenis === 'masalah' ? 'Masalah' : 'Saran') + ' · ' + tgl(x.waktu) + (x.versi ? ' · PinaPDF ' + x.versi : '') + (x.kontak ? ' · Kontak: ' + x.kontak : ''), [button('Hapus', () => { if (confirm('Hapus saran ini?')) act(() => call('/admin/hapus', { id: x.id, dari: 'saran' }), 'Saran dihapus.'); })]); l.querySelector('b').className = 'say'; return l; }) : [make('li', 'Belum ada.', 'none')]));
+  telegram(d.telegram);
   const now = new Set([...d.saran.map(x => x.id), ...d.tanpaKode.map(x => x.id), ...d.donatur.map(x => x.kode)]); if (!seen) seen = now; if (document.visibilityState === 'visible') setTimeout(() => { seen = now; }, 20000);
+}
+let tgLink = '', tgNow = ''; function telegram(s) {
+  const now = s + tgLink; if (now === tgNow) return; tgNow = now; const run = (aksi, done) => act(() => call('/admin/telegram', { aksi }).then(r => { if (aksi === 'mulai') tgLink = r.link; else if (aksi !== 'uji') tgLink = ''; }), done);
+  const say = (t, ...b) => { $('tgt').textContent = t; $('tgb').replaceChildren(...b); };
+  if (s === 'kosong') say('Belum aktif. Isi TELEGRAM_TOKEN di pengaturan Cloudflare dulu.');
+  else if (s === 'aktif') say('Aktif. Donasi dan saran baru dikirim ke Telegram Anda.', button('Kirim pesan uji', () => run('uji', 'Pesan uji terkirim.')), button('Putuskan', () => { if (confirm('Hentikan notifikasi Telegram?')) run('putus', 'Telegram diputuskan.'); }));
+  else if (!tgLink) { const b = button('Hubungkan Telegram', () => run('mulai', '')); b.className = 'main'; say('Token sudah terisi. Hubungkan dengan akun Telegram Anda.', b); }
+  else { const a = make('a', 'Buka bot di Telegram', 'main'); a.href = tgLink; a.target = '_blank'; a.rel = 'noopener noreferrer'; say('Buka bot, tekan Mulai (Start), lalu kembali ke sini.', a, button('Sudah saya tekan', () => run('hubungkan', 'Telegram terhubung.'))); }
 }
 let pick = null; async function act(f, done) { try { const r = await f(); await load(); $('msg').textContent = typeof done === 'function' ? done(r) : done; } catch (e) { $('msg').textContent = e.message; } }
 function leave(m) { key = ''; store.set('kunci', null); $('app').hidden = $('out').hidden = true; $('in').hidden = false; $('key').value = ''; $('msg').textContent = m || ''; }
