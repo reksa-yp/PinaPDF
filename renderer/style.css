@@ -39,7 +39,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tools hr{width:1px;height:22px;border:0;background:var(--line);margin:0 6px}
 [aria-pressed=true]{background:var(--pick)!important;color:var(--pickink)!important}
 .sp{flex:1}
-.nodoc .tools,.nodoc .foot,.nodoc #side,.nodoc #strip,.nodoc #fbar{display:none!important}
+.nodoc[data-g=home] .tools,.nodoc .foot,.nodoc #side,.nodoc #strip,.nodoc #fbar{display:none!important}
 
 /* Halaman awal */
 .nodoc #vRead #pages{padding:0;display:flex}.start{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);width:100%;min-height:100%;background:var(--bg)}
@@ -105,9 +105,9 @@ dialog h2{font:700 23px/1.2 var(--head);margin:0 0 8px}dialog p{margin:0 0 14px;
 @media(max-width:640px){#side{position:absolute;inset:0 auto 0 0;z-index:3}.top h1{display:none}#pages{padding:12px}.foot hr{display:none}#fname{flex-basis:100%}}
 
 
-#vJoin .in{flex:1;min-height:0;display:flex}
+.vlist .in{flex:1;min-height:0;display:flex}
 .left{flex:1;display:flex;flex-direction:column}
-#list{flex:1;overflow-y:auto;margin:0;padding:12px;list-style:none;background:var(--desk)}
+.list{flex:1;overflow-y:auto;margin:0;padding:12px;list-style:none;background:var(--desk)}
 .row{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:10px;padding:10px 10px 10px 4px;margin-bottom:8px;border:2px solid transparent}
 .row.over{border-color:var(--mango)}.row.drag{opacity:.4}
 .row .g{cursor:grab;color:var(--mute);display:flex}
@@ -119,8 +119,8 @@ dialog h2{font:700 23px/1.2 var(--head);margin:0 0 8px}dialog p{margin:0 0 14px;
 .row .b{display:flex}
 .set{width:300px;flex:none;border-left:1px solid var(--line);padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
 .set label{display:grid;gap:5px;font-size:14px;color:var(--mute)}.set label>*{color:var(--ink);font-size:16px;width:100%}
-#sum{font:600 28px/1.15 var(--head);line-height:1.15;margin:0}#sum span{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:6px;line-height:1.45}
-#go{min-height:48px;width:100%}
+.sumt{font:600 28px/1.15 var(--head);line-height:1.15;margin:0}.sumt span{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:6px;line-height:1.45}
+#go,.go{min-height:48px;width:100%}
 #done{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:8px}#done p{margin:0}
 progress{width:100%;accent-color:var(--mango)}
 .hint{text-align:center;color:var(--mute);font-size:14px;padding:14px;margin:0}
@@ -133,7 +133,7 @@ progress{width:100%;accent-color:var(--mango)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0}dt{font-weight:600}dd{margin:0}
 #menu{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0004;padding:4px;min-width:200px}#menu button{width:100%;justify-content:flex-start;min-height:36px}#menu hr{border:0;border-top:1px solid var(--line);margin:4px}
 #sheets{display:none}@media print{@page{margin:0}html,body{height:auto;overflow:visible;display:block;background:#fff}body>*:not(#sheets){display:none!important}#sheets{display:block}#sheets img{display:block;width:100vw;height:100vh;object-fit:contain;break-after:page;break-inside:avoid}#sheets img:last-child{break-after:auto}}
-@media(max-width:860px){#vJoin{overflow-y:auto}#vJoin .in{flex-direction:column;flex:none}.set{width:auto;border-left:0;border-top:1px solid var(--line)}#list{overflow:visible}}
+@media(max-width:860px){.vlist{overflow-y:auto}.vlist .in{flex-direction:column;flex:none}.set{width:auto;border-left:0;border-top:1px solid var(--line)}.list{overflow:visible}}
 @media(max-width:600px){.row{flex-wrap:wrap}.row .t{flex:1 1 50%}.row label{order:3;flex:1 1 100%;margin-left:36px}.row .b{order:4;margin-left:auto}}
 
 .sup .code{display:flex;align-items:center;gap:10px;background:var(--desk);border-radius:12px;padding:6px 6px 6px 14px;margin-top:6px;flex-wrap:wrap}.sup .code b{font:700 21px/1.2 var(--head);letter-spacing:.04em;user-select:all;flex:1}.sup .code .line{background:var(--bg)}.sup .state{min-height:20px;margin:0;font-weight:600;color:var(--ink)}
@@ -141,3 +141,5 @@ dialog.withcode{width:min(680px,calc(100vw - 32px));padding:20px 24px}.withcode 
 .steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:10px}.steps li{counter-increment:s;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px}.steps li::before{content:counter(s);width:26px;height:26px;border-radius:50%;background:var(--mango);color:#14284a;font:700 15px/26px var(--head);text-align:center}.steps b{font-weight:600}.steps span{display:block;font-size:14px;color:var(--mute)}.warn{margin:12px 0 4px;color:var(--ink)}
 @media(max-width:600px){.how{grid-template-columns:minmax(0,1fr)}.how .qr{width:120px}}
 #strip .hint1{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:6px}
+@media(max-width:1180px){.top nav button,.top .sup1{padding:0 9px}.brand{margin-right:6px}}
+.set .levels{margin:0}.set .level{display:flex;padding:9px 12px}.set .level>*{width:auto;font-size:14px;color:inherit}.set .level input{width:18px;flex:none}.row small.good{color:light-dark(#1f7a3e,#8be0a0);font-weight:600}.row .size{text-align:right;white-space:nowrap}.row .size s{font-size:13px;color:var(--mute)}.row .size b{font:700 19px/1.2 var(--head)}.row progress{width:110px}#vComp .row{padding-left:12px}

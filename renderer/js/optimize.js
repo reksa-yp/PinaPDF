@@ -1,9 +1,8 @@
 // Perkecil file: gambar diturunkan resolusinya sesuai ukuran tampilnya lalu dijadikan JPEG. Teks dan garis tidak disentuh.
-import { tr, $, el, toast, modal, sizeText, stem } from './ui.js';
-import { S, on, isLocked, editable } from './reader.js';
-import { build, toBlob, blobBytes } from './core.js';
+import { el } from './ui.js';
+import { toBlob, blobBytes } from './core.js';
 import { tokens } from './erase.js';
-const L = window.PDFLib, N = L.PDFName.of, LEVELS = [['high', tr`Kualitas tinggi`, tr`Gambar 220 DPI, tetap bagus saat dicetak`, 220, .85], ['mid', tr`Seimbang`, tr`Gambar 150 DPI, untuk email dan WhatsApp`, 150, .74], ['low', tr`Paling kecil`, tr`Gambar 96 DPI, untuk dibaca di layar`, 96, .55]];
+const L = window.PDFLib, N = L.PDFName.of;
 const num = o => o instanceof L.PDFNumber ? o.asNumber() : 0, mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
 const bytesOf = s => s instanceof L.PDFRawStream ? L.decodePDFRawStream(s).decode() : s.getUnencodedContents();
 
@@ -56,18 +55,10 @@ export async function optimize(bytes, dpi, q, { cancelled = () => false, onStep 
   for (const p of doc.getPages()) { p.node.delete(N('Thumb')); p.node.delete(N('PieceInfo')); } sweep(doc); const out = await doc.save({ useObjectStreams: true }); return out.length < bytes.length ? out : bytes;
 }
 
-async function dialog() {
-  const d = S.cur; if (!d) return toast(tr`Buka PDF yang ingin diperkecil dulu.`, tr`Buka PDF`, () => $('fRead').click()); if (isLocked(d)) return editable(d); on.flush.forEach(f => f());
-  let src; try { src = await build(d.pages); } catch (x) { console.warn(x); return toast(tr`Gagal memperkecil PDF ini.`); }
-  let pick = 'mid', job = 0, res = null; const done = new Map(), g = el('div', 'levels'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', tr`Tingkat kompresi`); const now = el('b', '', sizeText(src.length)), then = el('b'), bar = el('i'), note = el('p', 'note'), box = el('div', 'meter');
-  for (const [id, name, sub] of LEVELS) { const l = el('label', 'level'), i = el('input'), t = el('span'); i.type = 'radio'; i.name = 'lvl'; i.value = id; i.checked = id === pick; i.onchange = () => { pick = id; run(); }; t.append(el('b', '', name), sub); l.append(i, t); g.append(l); }
-  const a = el('div'), b = el('div'); a.append(el('span', '', tr`Sekarang`), now); b.append(el('span', '', tr`Menjadi`), then); const track = el('div', 'track'); track.append(bar); box.append(a, b, track, note);
-  const body = [g, box, el('p', 'small', tr`Teks tetap tajam dan bisa dicari. Hanya gambar yang dikompres. File asli tidak diubah.`)], open = modal(tr`Perkecil file`, body, [[tr`Batal`, null], [tr`Simpan salinan`, 1, 'main']]), main = [...document.querySelectorAll('dialog .main')].at(-1); let closed = false; open.then(() => { closed = true; });
-  async function run() {
-    const id = ++job, [key, , , dpi, q] = LEVELS.find(x => x[0] === pick); main.disabled = true; res = null; if (!done.has(key)) { then.textContent = '…'; bar.style.width = '100%'; note.textContent = tr`Menghitung ukuran…`; note.className = 'note'; try { const r = await optimize(src, dpi, q, { cancelled: () => closed || id !== job }); if (r) done.set(key, r); } catch (x) { console.warn(x); if (id === job) note.textContent = tr`Gagal memperkecil PDF ini.`; return; } }
-    if (closed || id !== job || !done.has(key)) return; const r = done.get(key), pct = Math.round((1 - r.length / src.length) * 100), ok = pct >= 1; then.textContent = sizeText(r.length); bar.style.width = Math.max(2, 100 - pct) + '%'; note.textContent = ok ? tr`Lebih kecil ${pct}%` : tr`PDF ini sudah ringkas. Tingkat ini tidak membuatnya lebih kecil.`; note.className = 'note' + (ok ? ' good' : ''); main.disabled = !ok; res = ok ? r : null;
-  }
-  run(); if (!await open || !res) return;
-  try { const r = await window.pinapdf.saveAs(tr`${stem(d.name)} (kecil).pdf`, res, d.path); if (r) toast(tr`${r.name} tersimpan, ${sizeText(src.length - res.length)} lebih kecil.`, tr`Buka folder`, () => window.pinapdf.reveal()); } catch { toast(tr`Gagal menyimpan. Cek apakah file itu sedang dibuka di aplikasi lain.`); }
+// Target ukuran: cari mutu terbaik yang masih muat. Bila tidak ada, hasil terkecil yang dikembalikan.
+const LADDER = [[300, .9], [220, .85], [180, .78], [150, .72], [120, .64], [96, .55], [80, .45], [65, .36], [50, .28]];
+export async function fitSize(bytes, limit, o = {}) {
+  if (bytes.length <= limit) return { bytes, fit: true }; let lo = 0, hi = LADDER.length - 1, best = null, small = null, n = 0;
+  while (lo <= hi) { const m = (lo + hi) >> 1, r = await optimize(bytes, ...LADDER[m], { ...o, onStep: v => o.onStep?.(Math.min(.97, (n + v) / 4)) }); n++; if (!r) return null; if (!small || r.length < small.length) small = r; if (r.length <= limit) { best = r; hi = m - 1; } else lo = m + 1; }
+  return { bytes: best || small, fit: !!best };
 }
-$('bOpt').onclick = dialog; export { dialog as openOptimizer };

@@ -15,9 +15,18 @@ static class Combine
 {
     const int QuietMs = 600; // dianggap selesai bila tidak ada file baru selama ini
 
+    static string mode = "";
+
+    // PinaPDF-Combine.exe file          -> Gabung file
+    // PinaPDF-Combine.exe --compress file -> Kompres PDF
     static int Main(string[] args)
     {
-        string queue = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinaPDF", "queue");
+        if (args.Length > 0 && args[0] == "--compress")
+        {
+            mode = "--compress ";
+            args = new List<string>(args).GetRange(1, args.Length - 1).ToArray();
+        }
+        string queue = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PinaPDF", mode == "" ? "queue" : "queue-compress");
         Directory.CreateDirectory(queue);
         if (args.Length > 0)
         {
@@ -27,7 +36,7 @@ static class Combine
         }
         // Yang pertama mendapat mutex menjadi pengumpul. Setelah selesai, antrean dicek lagi
         // supaya file yang datang tepat saat mutex dilepas tidak tertinggal.
-        using (var mutex = new Mutex(false, @"Local\PinaPDF-Combine"))
+        using (var mutex = new Mutex(false, mode == "" ? @"Local\PinaPDF-Combine" : @"Local\PinaPDF-Compress"))
         {
             while (Directory.GetFiles(queue, "*.item").Length > 0)
             {
@@ -61,6 +70,6 @@ static class Combine
         string list = Path.Combine(queue, "pinapdf-" + Guid.NewGuid().ToString("N") + ".list");
         File.WriteAllLines(list, files.ToArray(), new UTF8Encoding(false));
         string exe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PinaPDF.exe");
-        Process.Start(new ProcessStartInfo(exe, "--list \"" + list + "\"") { UseShellExecute = false });
+        Process.Start(new ProcessStartInfo(exe, mode + "--list \"" + list + "\"") { UseShellExecute = false });
     }
 }

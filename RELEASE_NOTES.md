@@ -1,6 +1,6 @@
 - New look with the PinaPDF logo and colors
 - Edit: drag existing text and images to move them, delete or paste images
-- Reduce size: compress a PDF in three levels and see the result before saving
+- Compress PDF: one or many files, by level or to a target size, also from the right-click menu
 - English and Indonesian, chosen in the installer
 - PinaPDF tells you when a new version is ready and installs it for you
 - Free to use, with optional support on Saweria

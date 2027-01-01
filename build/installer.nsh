@@ -1,6 +1,7 @@
 ; Bahasa: pilihan di awal installer disimpan di registry dan dipakai aplikasi serta menu klik kanan.
 ; Menu klik kanan dipasang pada "*" dengan filter AppliesTo supaya pilihan campuran (gambar + PDF) tetap bisa.
 !define PINA_VERB "Software\Classes\*\shell\PinaPDF.Combine"
+!define PINA_VERB2 "Software\Classes\*\shell\PinaPDF.Compress"
 !define PINA_KEY "Software\PinaPDF"
 
 !macro preInit
@@ -14,23 +15,32 @@
 !macro customInstall
   StrCpy $0 "en"
   StrCpy $1 "Combine with PinaPDF"
-  StrCmp $LANGUAGE 1057 0 +3
+  StrCpy $2 "Compress with PinaPDF"
+  StrCmp $LANGUAGE 1057 0 +4
   StrCpy $0 "id"
   StrCpy $1 "Combine dengan PinaPDF"
+  StrCpy $2 "Kompres dengan PinaPDF"
   WriteRegStr HKCU "${PINA_KEY}" "Language" "$0"
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "" "$1"
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "Icon" '"$INSTDIR\PinaPDF.exe",0'
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "MultiSelectModel" "Player"
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "AppliesTo" "System.FileExtension:=.pdf OR System.FileExtension:=.jpg OR System.FileExtension:=.jpeg OR System.FileExtension:=.png OR System.FileExtension:=.webp OR System.FileExtension:=.gif OR System.FileExtension:=.bmp OR System.FileExtension:=.txt"
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}\command" "" '"$INSTDIR\PinaPDF-Combine.exe" "%1"'
+  WriteRegStr SHELL_CONTEXT "${PINA_VERB2}" "" "$2"
+  WriteRegStr SHELL_CONTEXT "${PINA_VERB2}" "Icon" '"$INSTDIR\PinaPDF.exe",0'
+  WriteRegStr SHELL_CONTEXT "${PINA_VERB2}" "MultiSelectModel" "Player"
+  WriteRegStr SHELL_CONTEXT "${PINA_VERB2}" "AppliesTo" "System.FileExtension:=.pdf"
+  WriteRegStr SHELL_CONTEXT "${PINA_VERB2}\command" "" '"$INSTDIR\PinaPDF-Combine.exe" --compress "%1"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 !macroend
 
 !macro customUnInstall
   DeleteRegKey SHELL_CONTEXT "${PINA_VERB}"
+  DeleteRegKey SHELL_CONTEXT "${PINA_VERB2}"
   ${ifNot} ${isUpdated}
     DeleteRegKey HKCU "${PINA_KEY}"
   ${endif}
   RMDir /r "$LOCALAPPDATA\PinaPDF\queue"
+  RMDir /r "$LOCALAPPDATA\PinaPDF\queue-compress"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 !macroend

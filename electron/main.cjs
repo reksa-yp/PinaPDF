@@ -12,17 +12,17 @@ let win = null, ready = false, waiting = [], lastSaved = null, dirty = 0, lang =
 // PinaPDF.exe --list daftar.txt  -> sama, daftar path ditulis PinaPDF-Combine.exe (menu klik kanan)
 function request(argv) {
   const args = argv.slice(app.isPackaged ? 1 : 2);
-  const at = args.indexOf('--list');
+  const at = args.indexOf('--list'), target = args.includes('--compress') ? 'comp' : 'join';
   if (at >= 0 && args[at + 1]) {
     const list = path.resolve(args[at + 1]);
     try {
       const files = fs.readFileSync(list, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
       if (/^pinapdf-.*\.list$/.test(path.basename(list))) fs.rmSync(list, { force: true });
-      return { mode: 'join', files };
-    } catch { return { mode: 'join', files: [] }; }
+      return { mode: target, files };
+    } catch { return { mode: target, files: [] }; }
   }
   const files = args.filter(a => !a.startsWith('-')).map(a => path.resolve(a)).filter(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
-  return { mode: args.includes('--combine') ? 'join' : files.length ? 'read' : '', files };
+  return { mode: args.includes('--compress') ? 'comp' : args.includes('--combine') ? 'join' : files.length ? 'read' : '', files };
 }
 function deliver(req) {
   if (!req?.mode) return;
@@ -118,7 +118,7 @@ ipcMain.on('remember', (_e, file) => remember(file));
 ipcMain.handle('recent', () => recent().slice(0, 30).filter(f => fs.existsSync(f)).slice(0, 5).map(f => ({ path: f, name: path.basename(f), dir: path.basename(path.dirname(f)) })));
 
 // Pengaturan. Bahasa dipilih di installer dan disimpan di registry, supaya menu klik kanan ikut berubah.
-const REG = 'HKCU\\Software\\PinaPDF', VERB = 'HKCU\\Software\\Classes\\*\\shell\\PinaPDF.Combine', onWin = () => process.platform === 'win32' && app.isPackaged;
+const REG = 'HKCU\\Software\\PinaPDF', VERB = 'HKCU\\Software\\Classes\\*\\shell\\PinaPDF.', onWin = () => process.platform === 'win32' && app.isPackaged;
 const settings = () => { try { return JSON.parse(loadData('settings')) || {}; } catch { return {}; } };
 function readLang() {
   if (onWin()) try { const m = execFileSync('reg', ['query', REG, '/v', 'Language'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).match(/REG_SZ\s+(\w+)/); if (m) return m[1] === 'id' ? 'id' : 'en'; } catch { /* belum ada */ }
@@ -141,7 +141,7 @@ ipcMain.handle('copyText', (_e, t) => clipboard.writeText(String(t).slice(0, 200
 ipcMain.handle('settings', () => ({ donated: !!settings().donated, updated: process.argv.includes('--updated') }));
 ipcMain.handle('setting', async (_e, key, value) => {
   if (key !== 'lang' && (key !== 'donated' || DONATION)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
-  if (key === 'lang') { lang = value === 'id' ? 'id' : 'en'; if (onWin()) { execFile('reg', ['add', REG, '/v', 'Language', '/d', lang, '/f'], { windowsHide: true }, () => {}); execFile('reg', ['query', VERB], { windowsHide: true }, e => { if (!e) execFile('reg', ['add', VERB, '/ve', '/d', say('Combine dengan PinaPDF', 'Combine with PinaPDF'), '/f'], { windowsHide: true }, () => {}); }); } }
+  if (key === 'lang') { lang = value === 'id' ? 'id' : 'en'; if (onWin()) { execFile('reg', ['add', REG, '/v', 'Language', '/d', lang, '/f'], { windowsHide: true }, () => {}); for (const [v, t] of [['Combine', say('Combine dengan PinaPDF', 'Combine with PinaPDF')], ['Compress', say('Kompres dengan PinaPDF', 'Compress with PinaPDF')]]) execFile('reg', ['query', VERB + v], { windowsHide: true }, e => { if (!e) execFile('reg', ['add', VERB + v, '/ve', '/d', t, '/f'], { windowsHide: true }, () => {}); }); } }
 });
 ipcMain.on('reload', () => { ready = false; const o = win; createWindow(); o.destroy(); });
 ipcMain.on('saweria', () => shell.openExternal('https://saweria.co/reksayp'));

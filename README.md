@@ -11,7 +11,7 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 - **Read:** tabs, thumbnails, zoom, text search, bookmarks, password-protected PDFs, printing.
 - **Edit:** click existing text to change it, drag text and images to move them, add or delete images, add text, boxes, lines and covers, pen, highlighter, signature.
 - **Pages:** select, reorder, rotate, delete, duplicate, insert and split.
-- **Reduce size:** compresses images in three levels. Text stays sharp and searchable.
+- **Compress PDF:** one or many files, in three levels or to a target size such as 2 MB. Text stays sharp and searchable. Also in the right-click menu for PDFs.
 - **OCR:** recognizes Indonesian and English text in scans, offline.
 - **Combine:** PDF, JPG, PNG, WebP, GIF, BMP and TXT. Select files in File Explorer, right-click, **Combine with PinaPDF**. On Windows 11 it is under **Show more options** (Shift + right-click).
 - **Notes:** collect text and snapshots by topic and export them to Word or TXT.

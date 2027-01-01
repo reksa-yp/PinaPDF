@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="nodoc">
+<body class="nodoc" data-g="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11z"/></symbol>
 <symbol id="i-side" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></symbol>
@@ -52,7 +52,7 @@
 </svg>
 <header class="top">
 <div class="brand"><img src="img/mark.png" alt=""><h1><span>Pina</span><span>PDF</span></h1></div>
-<nav role="tablist" aria-label="Menu utama"><button role="tab" data-rb="home">Beranda</button><button role="tab" data-rb="edit">Edit</button><button role="tab" data-rb="pages">Halaman</button><button role="tab" data-rb="tools">Alat</button><button role="tab" id="mJoin">Gabung file</button></nav>
+<nav role="tablist" aria-label="Menu utama"><button role="tab" data-rb="home">Beranda</button><button role="tab" data-rb="edit">Edit</button><button role="tab" data-rb="pages">Halaman</button><button role="tab" data-rb="tools">Alat</button><button role="tab" id="mJoin">Gabung file</button><button role="tab" id="mComp">Kompres PDF</button></nav>
 <div class="drag"></div>
 <button id="bSup" class="sup1" title="Dukung pengembang" hidden><svg class="i"><use href="#i-heart"/></svg>Dukung</button>
 <button id="bLang" title="Bahasa"><svg class="i"><use href="#i-globe"/></svg><span id="langT"></span></button>
@@ -67,10 +67,9 @@
 <div class="grp" data-g="home"><button data-doc data-tool="text" aria-pressed="false" title="Blok dan salin teks (Esc)"><svg class="i"><use href="#i-text"/></svg>Pilih teks</button><button data-doc data-tool="snap" aria-pressed="false" title="Ambil gambar dari halaman"><svg class="i"><use href="#i-snap"/></svg>Snapshot</button><hr><button id="bMark" data-doc title="Tandai halaman terakhir dibaca" aria-pressed="false"><svg class="i"><use href="#i-flag"/></svg>Tandai</button><hr><button id="bSaveAs" data-doc title="Simpan sebagai file baru (F12)"><svg class="i"><use href="#i-dl"/></svg>Simpan sebagai</button><button id="bPrint" data-doc title="Cetak (Ctrl P)"><svg class="i"><use href="#i-print"/></svg>Cetak</button></div>
 <div class="grp" data-g="edit" hidden><button data-doc data-tool="edit" aria-pressed="false" title="Ubah atau tambah teks, gambar, dan bentuk"><svg class="i"><use href="#i-edit"/></svg>Ubah isi</button><hr><button data-doc data-tool="pen" aria-pressed="false" title="Menulis di halaman"><svg class="i"><use href="#i-pen"/></svg>Pena</button><button data-doc data-tool="mark" aria-pressed="false" title="Menyorot teks"><svg class="i"><use href="#i-mark"/></svg>Stabilo</button><button data-doc data-tool="erase" aria-pressed="false" title="Hapus coretan"><svg class="i"><use href="#i-erase"/></svg>Penghapus</button><hr><button data-doc data-tool="sign" aria-pressed="false" title="Tempel tanda tangan"><svg class="i"><use href="#i-sign"/></svg>Tanda tangan</button></div>
 <div class="grp" data-g="pages" hidden><button id="pIns" data-doc title="Sisipkan PDF"><svg class="i"><use href="#i-ins"/></svg>Sisipkan PDF</button><hr><button id="pRotL" data-doc title="Putar ke kiri"><svg class="i"><use href="#i-rotl"/></svg>Putar ke kiri</button><button id="pRotR" data-doc title="Putar ke kanan"><svg class="i"><use href="#i-rot"/></svg>Putar ke kanan</button><button id="pDel" data-doc title="Hapus halaman terpilih (Delete)"><svg class="i"><use href="#i-trash"/></svg>Hapus halaman</button><hr><button id="bSplit" data-doc title="Pisah menjadi beberapa PDF" aria-pressed="false"><svg class="i"><use href="#i-cut"/></svg>Pisah</button></div>
-<div class="grp" data-g="tools" hidden><button id="bOpt" data-doc title="Kompres PDF supaya ukurannya lebih kecil"><svg class="i"><use href="#i-press"/></svg>Perkecil file</button><button id="bOcr" data-doc title="Kenali teks pada hasil scan"><svg class="i"><use href="#i-ocr"/></svg>OCR</button><button id="bFlat" data-doc title="Ubah halaman menjadi gambar"><svg class="i"><use href="#i-flat"/></svg>Ratakan</button><hr><button id="bToJoin" data-doc title="Gabung dengan file lain"><svg class="i"><use href="#i-join"/></svg>Gabung dengan file lain</button></div>
+<div class="grp" data-g="tools" hidden><button id="bOpt" title="Kompres PDF supaya ukurannya lebih kecil"><svg class="i"><use href="#i-press"/></svg>Kompres PDF</button><button id="bOcr" data-doc title="Kenali teks pada hasil scan"><svg class="i"><use href="#i-ocr"/></svg>OCR</button><button id="bFlat" data-doc title="Ubah halaman menjadi gambar"><svg class="i"><use href="#i-flat"/></svg>Ratakan</button><hr><button id="bToJoin" data-doc title="Gabung dengan file lain"><svg class="i"><use href="#i-join"/></svg>Gabung dengan file lain</button></div>
 <span class="sp"></span><button id="bFind" data-doc title="Cari teks (Ctrl F)"><svg class="i"><use href="#i-find"/></svg>Cari</button><button id="bNotes" data-doc title="Kumpulkan catatan" aria-pressed="false"><svg class="i"><use href="#i-note"/></svg>Catatan</button>
 </div>
-<button id="bOptStart" hidden></button>
 <div id="strip" hidden></div>
 <div id="fbar" hidden>
 <input id="q" type="search" placeholder="Cari teks" aria-label="Cari teks"><span id="fn" role="status"></span>
@@ -90,14 +89,14 @@
 <div class="foot"><button class="ic" id="bSide" data-doc aria-label="Tampilkan thumbnail" title="Tampilkan thumbnail"><svg class="i"><use href="#i-side"/></svg></button><span id="fname"></span><button class="ic" id="bPrev" data-doc aria-label="Halaman sebelumnya" title="Halaman sebelumnya"><svg class="i"><use href="#i-up"/></svg></button><button class="ic" id="bNext" data-doc aria-label="Halaman berikutnya" title="Halaman berikutnya"><svg class="i"><use href="#i-down"/></svg></button><input id="pg" data-doc inputmode="numeric" aria-label="Nomor halaman"><span id="pn"></span><hr><button class="ic" id="bRot" data-doc aria-label="Putar halaman" title="Putar halaman"><svg class="i"><use href="#i-rot"/></svg></button><button class="ic" id="bOut" data-doc aria-label="Perkecil (Ctrl −)" title="Perkecil (Ctrl −)"><svg class="i"><use href="#i-minus"/></svg></button><select id="zoom" data-doc aria-label="Zoom"></select><button class="ic" id="bIn" data-doc aria-label="Perbesar (Ctrl +)" title="Perbesar (Ctrl +)"><svg class="i"><use href="#i-plus"/></svg></button></div>
 </main>
 
-<main class="view" id="vJoin" hidden>
+<main class="view vlist" id="vJoin" hidden>
 <div class="in">
 <div class="left">
 <div class="bar"><button class="line" id="jAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah file</button><button id="jSort">Urutkan nama</button><button id="jClear">Kosongkan</button></div>
-<ol id="list"></ol>
+<ol id="list" class="list"></ol>
 </div>
 <section class="set" aria-label="Pengaturan hasil">
-<p id="sum"></p>
+<p id="sum" class="sumt"></p>
 <label for="oName">Nama file hasil<input id="oName" value="Gabungan.pdf"></label>
 <label for="oSize">Ukuran halaman gambar<select id="oSize"><option value="a4">A4, gambar di tengah</option><option value="f4">F4 (215 × 330 mm)</option><option value="fit">Ikuti ukuran gambar</option></select></label>
 <button class="main" id="go">Gabungkan jadi PDF</button>
@@ -106,6 +105,23 @@
 </section>
 </div>
 </main>
+<main class="view vlist" id="vComp" hidden>
+<div class="in">
+<div class="left">
+<div class="bar"><button class="line" id="cAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah file</button><button id="cClear">Kosongkan</button></div>
+<ol id="cList" class="list"></ol>
+</div>
+<section class="set" aria-label="Pengaturan hasil">
+<p id="cSum" class="sumt"></p>
+<div id="cLevels" class="levels" role="radiogroup" aria-label="Tingkat kompresi"></div>
+<label id="cMaxBox" for="cMax">Maksimal per file (MB)<input id="cMax" type="text" inputmode="decimal"></label>
+<button class="main go" id="cGo">Kompres</button>
+<button class="main go" id="cSave" hidden><svg class="i"><use href="#i-dl"/></svg><span>Simpan PDF</span></button>
+<button class="line" id="cAgain" hidden>Ubah pilihan</button>
+</section>
+</div>
+</main>
+<input type="file" id="fComp" accept=".pdf,application/pdf" multiple hidden>
 <input type="file" id="fRead" accept=".pdf,application/pdf" multiple hidden>
 <input type="file" id="fJoin" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.txt" multiple hidden>
 <div id="toast" role="status" hidden></div><div id="drop" hidden></div>

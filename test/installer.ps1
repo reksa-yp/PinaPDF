@@ -49,6 +49,15 @@ $folder.ParseName('foto 3.jpg').InvokeVerbEx('PinaPDF.Combine')
 Wait-Title 'Combine 22 files - PinaPDF'
 Stop-App
 
+# Kompres: hanya untuk PDF, beberapa file sekaligus
+Copy-Item test\contoh.pdf "$dir\a.pdf"; Copy-Item test\contoh.pdf "$dir\b.pdf"
+$folder = $shell.NameSpace($dir)
+if ((& $names 'a.pdf') -notcontains 'Compress with PinaPDF') { Fail 'menu kompres tidak muncul di PDF' }
+if ((& $names 'foto 1.jpg') -contains 'Compress with PinaPDF') { Fail 'menu kompres muncul di JPG' }
+$items = $folder.Items(); $items.Filter(0x40, '*.pdf'); $items.InvokeVerbEx('PinaPDF.Compress')
+Wait-Title 'Compress 2 files - PinaPDF'
+Stop-App
+
 # Bahasa Indonesia yang pernah dipilih tetap dipakai setelah pasang ulang
 Set-ItemProperty 'HKCU:\Software\PinaPDF' Language id
 Start-Process $setup -ArgumentList '/S' -Wait
@@ -67,5 +76,5 @@ Stop-App
 $un = Get-ChildItem $app -Filter 'Uninstall*.exe'
 Start-Process $un[0].FullName -ArgumentList '/S' -Wait
 for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath $key); $i++) { Start-Sleep -Milliseconds 500 }
-if (Test-Path -LiteralPath $key) { Fail 'menu klik kanan tertinggal setelah uninstall' }
+if ((Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $key.Replace('Combine', 'Compress'))) { Fail 'menu klik kanan tertinggal setelah uninstall' }
 Write-Host 'OK: menu ikut terhapus saat uninstall'
