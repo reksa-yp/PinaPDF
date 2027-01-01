@@ -14,6 +14,7 @@ for (const n of ['foto10.png', 'foto2.png', 'foto1.png', 'foto é 3.png']) fs.wr
 fs.writeFileSync(at('catatan.txt'), 'Halo'); fs.writeFileSync(at('Gabungan.pdf'), 'jangan ditimpa');
 for (const d of ['profil', 'profil-gambar', 'profil-en']) { fs.mkdirSync(at(d)); fs.writeFileSync(at(d + '/pengaturan.json'), JSON.stringify(d === 'profil-en' ? {} : { lang: 'id', donated: true })); }
 const list = (name, files) => { fs.writeFileSync(at(name), files.map(at).join('\r\n')); return at(name); };
+process.env.PINAPDF_DONATION = ''; // uji tidak memanggil server sungguhan
 const flags = process.platform === 'linux' ? ['--no-sandbox'] : [];
 
 const data = '--user-data-dir=' + at('profil'); flags.push(data);

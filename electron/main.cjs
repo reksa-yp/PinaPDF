@@ -125,7 +125,7 @@ function readLang() {
   return settings().lang === 'id' ? 'id' : 'en';
 }
 // Donasi dikonfirmasi lewat server kecil (folder server/). Kode dibuat dari ID mesin yang sudah di-hash, jadi tetap sama setelah pasang ulang.
-const DONATION = (!app.isPackaged && process.env.PINAPDF_DONATION) || require('./config.json').donationServer;
+const DONATION = app.isPackaged ? require('./config.json').donationServer : process.env.PINAPDF_DONATION ?? require('./config.json').donationServer;
 function donationCode() {
   const s = settings(); if (s.code) return s.code; let seed = randomUUID();
   if (process.platform === 'win32') try { const m = execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid', '/reg:64'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).match(/REG_SZ\s+(\S+)/); if (m) seed = m[1]; } catch { /* pakai acak */ }
