@@ -3,7 +3,7 @@ import { tr, toast, progress, stem } from './ui.js';
 import { lang } from './i18n.js';
 import { excel } from './to-excel.js';
 export const isOffice = name => /\.(docx?|rtf|odt|xlsx?|ods|pptx?|odp)$/i.test(name), pdfName = name => name.replace(/\.[^.]+$/, '') + '.pdf';
-const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); }); let docxLib;
+export const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); }); let docxLib;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 async function fromDocx(bytes) {
   docxLib ??= script('lib/jszip.min.js').then(() => script('lib/docx-preview.min.js')); await docxLib; const body = document.createElement('div'), css = document.createElement('div');

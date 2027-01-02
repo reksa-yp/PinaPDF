@@ -78,7 +78,7 @@ function freeName(dir, name) { // Gabungan.pdf, Gabungan (2).pdf, ...
   return out;
 }
 const say = (id, en) => lang === 'id' ? id : en;
-const KINDS = { pdf: () => 'PDF', jpg: () => say('Gambar JPG', 'JPG image'), xlsx: () => say('Buku kerja Excel', 'Excel workbook'), png: () => say('Gambar PNG', 'PNG image'), docx: () => say('Dokumen Word', 'Word document'), txt: () => say('Teks', 'Text') };
+const KINDS = { pdf: () => 'PDF', jpg: () => say('Gambar JPG', 'JPG image'), xlsx: () => say('Buku kerja Excel', 'Excel workbook'), png: () => say('Gambar PNG', 'PNG image'), docx: () => say('Dokumen Word', 'Word document'), pptx: () => say('Presentasi PowerPoint', 'PowerPoint presentation'), txt: () => say('Teks', 'Text') };
 async function writeSafe(file, bytes) { // tulis ke file sementara dulu supaya file lama tidak rusak bila gagal di tengah jalan
   const tmp = `${file}.${process.pid}.tmp`;
   try { await fs.promises.writeFile(tmp, bytes); await fs.promises.rename(tmp, file); } catch (e) { await fs.promises.rm(tmp, { force: true }); throw e; }

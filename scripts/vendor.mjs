@@ -13,6 +13,7 @@ cpSync('node_modules/docx/dist/index.mjs', `${lib}/docx.mjs`); cpSync('node_modu
 cpSync('node_modules/jszip/dist/jszip.min.js', `${lib}/jszip.min.js`); cpSync('node_modules/jszip/LICENSE.markdown', `${lib}/LICENSE-jszip.md`);
 cpSync('node_modules/docx-preview/dist/docx-preview.min.js', `${lib}/docx-preview.min.js`); cpSync('node_modules/docx-preview/LICENSE', `${lib}/LICENSE-docx-preview.txt`);
 cpSync('node_modules/exceljs/dist/exceljs.min.js', `${lib}/exceljs.min.js`); cpSync('node_modules/exceljs/LICENSE', `${lib}/LICENSE-exceljs.txt`);
+cpSync('node_modules/pptxgenjs/dist/pptxgen.min.js', `${lib}/pptxgen.min.js`); cpSync('node_modules/pptxgenjs/LICENSE', `${lib}/LICENSE-pptxgenjs.txt`);
 const ocr = `${lib}/tesseract`; mkdirSync(ocr);
 for (const f of ['tesseract.esm.min.js', 'worker.min.js']) cpSync(`node_modules/tesseract.js/dist/${f}`, `${ocr}/${f}`);
 for (const v of ['', '-simd', '-relaxedsimd']) cpSync(`node_modules/tesseract.js-core/tesseract-core${v}-lstm.wasm.js`, `${ocr}/tesseract-core${v}-lstm.wasm.js`);

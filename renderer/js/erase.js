@@ -67,3 +67,13 @@ export async function eraseText(out, page, boxes) {
   if (chunks.length) { chunks.push(b.subarray(copied)); const r = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0)); let p = 0; for (const c of chunks) { r.set(c, p); p += c.length; } node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(r))])); }
   return hits;
 }
+
+// Membuang semua teks dari halaman, termasuk yang berada di dalam grup, supaya sisanya bisa dipakai sebagai latar slide
+export function dropText(out, page) {
+  const ctx = out.context, done = new Set();
+  const clean = b => { const o = []; let at = 0, a = null; for (const t of tokens(b)) { if (t.t !== 'op') { a ??= t.s; continue; } if (t.v === 'Tj' || t.v === 'TJ' || t.v === "'" || t.v === '"') { o.push(b.subarray(at, a ?? t.s), new Uint8Array([32])); at = t.e; } a = null; } if (!o.length) return null; o.push(b.subarray(at)); const r = new Uint8Array(o.reduce((n, c) => n + c.length, 0)); let p = 0; for (const c of o) { r.set(c, p); p += c.length; } return r; };
+  const forms = res => { const xo = res && ctx.lookup(ctx.lookup(res)?.get(N('XObject'))); if (!xo?.entries) return; for (const [, ref] of xo.entries()) { const key = String(ref); if (done.has(key)) continue; done.add(key); const s = ctx.lookup(ref); if (!(s instanceof L.PDFRawStream) || String(s.dict.get(N('Subtype'))) !== '/Form') continue; forms(s.dict.get(N('Resources')));
+    const r = clean(L.decodePDFRawStream(s).decode()); if (r && ref instanceof L.PDFRef) { const d = {}; for (const [k, v] of s.dict.entries()) if (!/^\/(Filter|DecodeParms|Length)$/.test(String(k))) d[String(k).slice(1)] = v; ctx.assign(ref, ctx.flateStream(r, d)); } } };
+  const node = page.node; node.normalize(); forms(node.Resources()); const C = node.Contents(), parts = []; if (!C) return; for (let i = 0; i < C.size(); i++) { const s = ctx.lookup(C.get(i)); parts.push(s instanceof L.PDFRawStream ? L.decodePDFRawStream(s).decode() : s.getUnencodedContents()); }
+  const b = new Uint8Array(parts.reduce((n, p) => n + p.length + 1, 0)); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; b[at++] = 10; } const r = clean(b); if (r) node.set(N('Contents'), ctx.obj([ctx.register(ctx.flateStream(r))]));
+}

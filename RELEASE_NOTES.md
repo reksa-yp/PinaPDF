@@ -1,4 +1,4 @@
-- New: convert PDF to Word, Excel, JPG or PNG
+- New: convert PDF to Word, Excel, PowerPoint, JPG or PNG
 - New: convert Word and Excel files to PDF, and add them when combining files
 - New: PinaPDF printer, which turns anything you can print into a PDF (Windows 10 and 11, turn it on under Tools)
 - New: lock a PDF with a password, or remove a password you know

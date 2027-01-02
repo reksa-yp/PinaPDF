@@ -1,4 +1,4 @@
-// Ekspor PDF menjadi gambar JPG atau PNG, Word, dan Excel.
+// Ekspor PDF menjadi gambar JPG atau PNG, Word, Excel, dan PowerPoint.
 import { tr, $, el, toast, modal, menu, field, select, check, ranges, progress, stem } from './ui.js';
 import { S, on, editable, bytesOf } from './reader.js';
 import { renderPage, toBlob, blobBytes, openSource, pagesOf } from './core.js';
@@ -16,11 +16,11 @@ async function images() {
   if (files.length === 1) return done(await window.pinapdf.saveAs(files[0].name, files[0].bytes, d.path)); const n = await window.pinapdf.saveMany(files, d.path); if (n) toast(tr`${n} gambar tersimpan.`, tr`Buka folder`, () => window.pinapdf.reveal());
 }
 async function office(kind) {
-  const d = S.cur; if (!editable()) return; const one = check(tr`Gabungkan semua halaman dalam satu sheet`, false), word = kind === 'docx', list = await ask(word ? tr`PDF ke Word` : tr`PDF ke Excel`, [word ? tr`Teks, tabel, dan gambar disusun ulang supaya bisa diedit. Tata letak yang rumit bisa sedikit berubah.` : tr`Tiap tabel dipindahkan ke baris dan kolom. Periksa hasilnya sebelum dipakai menghitung.`, ...(word ? [] : [one])], d); if (!list) return;
+  const d = S.cur; if (!editable()) return; const one = check(tr`Gabungkan semua halaman dalam satu sheet`, false), word = kind === 'docx', ppt = kind === 'pptx', list = await ask(word ? tr`PDF ke Word` : ppt ? tr`PDF ke PowerPoint` : tr`PDF ke Excel`, [ppt ? tr`Tiap halaman menjadi satu slide. Teks, tabel, dan gambar bisa diedit; garis dan bentuk menjadi latar slide.` : word ? tr`Teks, tabel, dan gambar disusun ulang supaya bisa diedit. Tata letak yang rumit bisa sedikit berubah.` : tr`Tiap tabel dipindahkan ke baris dan kolom. Periksa hasilnya sebelum dipakai menghitung.`, ...(word || ppt ? [] : [one])], d); if (!list) return;
   const pr = progress(tr`Membaca isi PDF…`); try {
-    const src = await openSource(await bytesOf(d)), all = pagesOf(src), L = await import('./layout.js'), pages = []; for (const [k, i] of list.entries()) { if (pr.cancelled) return; pr.set(k / list.length, tr`Membaca halaman ${k + 1} dari ${list.length}`); pages.push(await L.read(all[i], word)); } const empty = pages.filter(p => !p.hasText).length;
-    const bytes = word ? await (await import('./to-word.js')).write(pages) : await (await import('./to-excel.js')).write(pages, one.input.checked); src.pdf.destroy(); pr.done(); if (empty === pages.length && !word) return toast(tr`Halaman ini tidak punya teks. Kalau hasil scan, jalankan OCR dulu.`, 'OCR', () => $('bOcr').click());
+    const src = await openSource(await bytesOf(d)), all = pagesOf(src), L = await import('./layout.js'), slides = ppt && await import('./to-slides.js'), pages = []; for (const [k, i] of list.entries()) { if (pr.cancelled) return; pr.set(k / list.length, tr`Membaca halaman ${k + 1} dari ${list.length}`); pages.push(ppt ? await slides.prepare(all[i]) : await L.read(all[i], word)); } const empty = pages.filter(p => !p.hasText).length;
+    const bytes = ppt ? await slides.write(pages) : word ? await (await import('./to-word.js')).write(pages) : await (await import('./to-excel.js')).write(pages, one.input.checked); src.pdf.destroy(); pr.done(); if (empty === pages.length && !word && !ppt) return toast(tr`Halaman ini tidak punya teks. Kalau hasil scan, jalankan OCR dulu.`, 'OCR', () => $('bOcr').click());
     const r = await window.pinapdf.saveAs(stem(d.name) + '.' + kind, bytes, d.path); if (r) toast(empty ? tr`${r.name} tersimpan. ${empty} halaman tanpa teks; jalankan OCR dulu kalau hasil scan.` : tr`${r.name} tersimpan.`, tr`Buka folder`, () => window.pinapdf.reveal());
   } catch (x) { console.warn(x); toast(tr`PDF ini gagal diubah.`); } finally { pr.done(); }
 }
-$('bExport').onclick = () => { on.flush.forEach(f => f()); const r = $('bExport').getBoundingClientRect(); menu(r.left, r.bottom + 4, [['Word (.docx)', () => office('docx')], ['Excel (.xlsx)', () => office('xlsx')], null, [tr`Gambar (JPG atau PNG)`, images]]); };
+$('bExport').onclick = () => { on.flush.forEach(f => f()); const r = $('bExport').getBoundingClientRect(); menu(r.left, r.bottom + 4, [['Word (.docx)', () => office('docx')], ['Excel (.xlsx)', () => office('xlsx')], ['PowerPoint (.pptx)', () => office('pptx')], null, [tr`Gambar (JPG atau PNG)`, images]]); };

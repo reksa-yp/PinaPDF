@@ -12,7 +12,7 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 - **Edit:** click existing text to change it, drag text and images to move them, add or delete images, add text, boxes, lines and covers, pen, highlighter, signature.
 - **Forms:** fill in text boxes, check boxes, options and lists.
 - **Pages:** select, reorder, rotate, delete, duplicate, insert and split. Add page numbers or a watermark.
-- **Convert:** PDF to Word, Excel, JPG or PNG. Word and Excel to PDF, and older Office files when Microsoft Office or LibreOffice is installed.
+- **Convert:** PDF to Word, Excel, PowerPoint, JPG or PNG. Word and Excel to PDF, and older Office files when Microsoft Office or LibreOffice is installed.
 - **PinaPDF printer:** print from any program and the result opens in PinaPDF. Windows 10 and 11, turned on under Tools.
 - **Password:** lock a copy with AES-256, or remove a password you know.
 - **Compress PDF:** one or many files, in three levels or to a target size such as 2 MB. Text stays sharp and searchable. Also in the right-click menu for PDFs.
@@ -32,6 +32,7 @@ The Windows 7 version has the same features except the PinaPDF printer on Window
 ## Limits
 
 - Locked PDFs must be unlocked before they can be changed or combined. That needs the password, and PDFs restricted by their author stay restricted.
+- PDF to PowerPoint keeps text, tables and images editable. Lines and shapes become the slide background.
 - PDF to Word or Excel rebuilds the layout from positions on the page, so complex pages need a check. Scans need OCR first.
 - Without Microsoft Office or LibreOffice, Word and Excel files are laid out by PinaPDF itself and can look slightly different. Excel charts are left out.
 - Text editing works line by line and uses Arial, Times New Roman or Courier New, adjusted to the original width. Non-Latin text is not supported yet.
@@ -65,6 +66,6 @@ git push origin v1.0.0
 | `build/` | Logo and installer |
 | `test/` | App, translation, installer and update tests |
 
-Uses [Electron](https://www.electronjs.org), [PDF.js](https://mozilla.github.io/pdf.js/), [Tesseract.js](https://tesseract.projectnaptha.com) and [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (Apache 2.0), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [docx](https://docx.js.org), [ExcelJS](https://github.com/exceljs/exceljs), [JSZip](https://stuk.github.io/jszip/) and [electron-updater](https://www.electron.build/auto-update) (MIT), and the Onest and Gabarito fonts (OFL).
+Uses [Electron](https://www.electronjs.org), [PDF.js](https://mozilla.github.io/pdf.js/), [Tesseract.js](https://tesseract.projectnaptha.com) and [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (Apache 2.0), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [docx](https://docx.js.org), [ExcelJS](https://github.com/exceljs/exceljs), [PptxGenJS](https://gitbrent.github.io/PptxGenJS/), [JSZip](https://stuk.github.io/jszip/) and [electron-updater](https://www.electron.build/auto-update) (MIT), and the Onest and Gabarito fonts (OFL).
 
 Powered by ASKER. Support the developer: [saweria.co/reksayp](https://saweria.co/reksayp)
