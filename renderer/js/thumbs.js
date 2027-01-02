@@ -1,7 +1,7 @@
 // Panel thumbnail: pilih, susun, putar, hapus, salin, sisipkan, pisah, dan ratakan halaman.
 import { tr, $, el, icon, btn, toast, menu, modal, field, select, ranges, uid, stem, progress, safeName } from './ui.js';
 import { S, on, commit, editable, goTo, pageInfo, loadSource } from './reader.js';
-import { pagesOf, renderPage, viewport, build } from './core.js';
+import { openSource, pagesOf, renderPage, viewport, build } from './core.js';
 const list = $('tlist'); let clip = [], cuts = null, seen = null, drag = null; const cache = new WeakMap();
 const selected = d => d.pages.filter(P => d.sel.has(P.id));
 export const target = d => d.sel.size ? selected(d) : [d.pages[d.page - 1]]; // tanpa pilihan: halaman yang sedang dibaca
@@ -45,12 +45,15 @@ export function rotate(by) { const d = S.cur; if (!editable()) return; const t =
 const copy = () => { const d = S.cur; if (!editable()) return false; clip = target(d); toast(tr`${clip.length} halaman disalin. Tekan Ctrl V untuk menempel.`); return true; };
 const cut = () => { if (target(S.cur).length === S.cur.pages.length) return toast(tr`Dokumen harus punya minimal satu halaman.`); if (copy()) { remove(); toast(tr`${clip.length} halaman dipotong. Tekan Ctrl V untuk menempel.`); } };
 const paste = () => { if (!clip.length) return toast(tr`Belum ada halaman yang disalin.`); if (editable()) insert(after(S.cur), clip); }, duplicate = () => { if (editable()) insert(after(S.cur), target(S.cur)); };
+async function blank() { // halaman kosong seukuran halaman yang sedang dibuka
+  const d = S.cur; if (!editable()) return; const v = viewport(d.pages[d.page - 1], 1), x = await window.PDFLib.PDFDocument.create(); x.addPage([v.width, v.height]); insert(after(d), pagesOf(await openSource(await x.save())));
+}
 export async function insertFiles(files, at) {
   if (!editable()) return; const d = S.cur, ps = [];
   for (const f of files) { if (!/\.pdf$/i.test(f.name)) { toast(tr`${f.name} bukan PDF, jadi dilewati.`); continue; } const s = await loadSource(f.name, new Uint8Array(await f.arrayBuffer())); if (s?.locked) toast(tr`${f.name} dikunci, jadi tidak bisa disisipkan.`); else if (s) ps.push(...pagesOf(s)); }
   if (ps.length && d === S.cur) { insert(at ?? after(d), ps); toast(tr`${ps.length} halaman disisipkan.`, tr`Urungkan`, () => $('bUndo').click()); }
 }
-$('selRotL').onclick = () => rotate(-90); $('selRotR').onclick = () => rotate(90); $('selDel').onclick = remove; for (const [i, f] of [['bRot', () => rotate(90)], ['pRotL', () => rotate(-90)], ['pRotR', () => rotate(90)], ['pDel', remove], ['pIns', () => $('fIns').click()]]) $(i).onclick = f;
+$('selRotL').onclick = () => rotate(-90); $('selRotR').onclick = () => rotate(90); $('selDel').onclick = remove; for (const [i, f] of [['bRot', () => rotate(90)], ['pRotL', () => rotate(-90)], ['pRotR', () => rotate(90)], ['pDel', remove], ['pExt', extract], ['pDup', duplicate], ['pBlank', blank], ['pIns', () => $('fIns').click()]]) $(i).onclick = f;
 $('bIns').onclick = () => $('fIns').click(); $('fIns').onchange = e => { const f = [...e.target.files]; e.target.value = ''; insertFiles(f); };
 list.oncontextmenu = e => {
   const b = e.target.closest('.th'), d = S.cur; if (!b || cuts) return; e.preventDefault(); if (!d.sel.has(b.P.id)) { d.sel = new Set([b.P.id]); d.anchor = +b.dataset.i; mark(); }

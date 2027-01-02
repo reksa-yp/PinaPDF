@@ -1,10 +1,11 @@
 // Tampilan baca: dua halaman berdampingan, latar halaman, dan layar penuh.
-import { tr, $, menu, pref, toast } from './ui.js';
+import { tr, $, pref, toast } from './ui.js';
 import { S, on, layout, goTo, setZoom, spread } from './reader.js';
-import { setTool } from './tools.js';
-const box = $('pages'), TONE = [['normal', tr`Latar biasa`], ['night', tr`Mode malam`], ['warm', tr`Nyaman di mata`]]; let tone = pref.get('tone', 'normal'), before = null; const dye = () => { box.dataset.tone = tone; }; dye();
-const tick = (yes, t) => (yes ? '✓ ' : '') + t, sides = v => () => { spread.v = v; pref.set('spread', v); layout(); };
-$('bView').onclick = () => { const r = $('bView').getBoundingClientRect(); menu(r.left, r.bottom + 4, [[tick(spread.v === 1, tr`Satu halaman`), sides(1)], [tick(spread.v === 2, tr`Dua halaman berdampingan`), sides(2)], [tick(spread.v === 3, tr`Dua halaman, sampul terpisah`), sides(3)], null, ...TONE.map(([k, t]) => [tick(tone === k, t), () => { tone = k; pref.set('tone', k); dye(); }]), null, [tr`Layar penuh (F11)`, full]]); };
+import { setTool, extra, dragOn } from './tools.js';
+const box = $('pages'), TONE = [['tNormal', 'normal'], ['tNight', 'night'], ['tWarm', 'warm']]; let tone = pref.get('tone', 'normal'), before = null; const dye = () => { box.dataset.tone = tone; }; dye();
+const light = () => { for (const k of [1, 2, 3]) $('v' + k).setAttribute('aria-pressed', spread.v === k); for (const [id, k] of TONE) $(id).setAttribute('aria-pressed', tone === k); }; light();
+for (const k of [1, 2, 3]) $('v' + k).onclick = () => { spread.v = k; pref.set('spread', k); light(); layout(); }; for (const [id, k] of TONE) $(id).onclick = () => { tone = k; pref.set('tone', k); dye(); light(); }; $('bFull').onclick = () => full();
+extra.tools.hand = e => { const x = e.clientX, y = e.clientY, l = box.scrollLeft, t = box.scrollTop, move = ev => { box.scrollLeft = l - ev.clientX + x; box.scrollTop = t - ev.clientY + y; }; dragOn(e, e.target.closest('.page'), move, () => {}); }; // tangan: geser halaman
 export async function full() { if (document.fullscreenElement) return document.exitFullscreen(); if (!S.cur) return; setTool('text'); before = S.cur.zoom; try { await document.documentElement.requestFullscreen(); toast(tr`Tekan Esc untuk keluar. Panah kiri dan kanan untuk pindah halaman.`); } catch { /* ditolak sistem */ } }
 document.addEventListener('fullscreenchange', () => { const yes = !!document.fullscreenElement; document.body.classList.toggle('full', yes); if (S.cur) { const n = S.cur.page; setZoom(yes ? 'page' : before || 'width'); setTimeout(() => goTo(n), 80); } });
 addEventListener('keydown', e => {

@@ -14,8 +14,8 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 - **Comment:** highlight, underline, strike through, sticky notes with replies, pen and stamps. Saved as standard PDF annotations, so they stay editable here and in other PDF apps.
 - **View:** one or two pages side by side, night mode, full screen.
 - **Print:** scaling, posters, several pages per sheet, booklets, two-sided, odd or even pages, reverse order, grayscale, with or without comments, and several PDFs at once.
-- **Pages:** select, reorder, rotate, delete, duplicate, insert and split. Add page numbers or a watermark.
-- **Convert:** PDF to Word, Excel, PowerPoint, JPG or PNG. Word and Excel to PDF, and older Office files when Microsoft Office or LibreOffice is installed.
+- **Pages:** select, reorder, rotate, delete, duplicate, insert and split. Add page numbers, headers, footers, blank pages or a watermark.
+- **Convert:** PDF to Word, Excel, PowerPoint, text, JPG or PNG, and extract images. Word and Excel to PDF, and older Office files when Microsoft Office or LibreOffice is installed.
 - **PinaPDF printer:** print from any program and the result opens in PinaPDF. Windows 10 and 11, turned on under Tools.
 - **Password:** lock a copy with AES-256, or remove a password you know.
 - **Compress PDF:** one or many files, in three levels or to a target size such as 2 MB. Text stays sharp and searchable. Also in the right-click menu for PDFs.

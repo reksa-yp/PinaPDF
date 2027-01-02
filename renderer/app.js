@@ -5,13 +5,17 @@ import { copySnap, setTool } from './js/tools.js';
 import './js/edit.js'; import './js/comments.js'; import './js/view.js'; import './js/notes.js'; import './js/ocr.js'; import './js/secure.js'; import './js/stamps.js'; import './js/form.js'; import './js/export.js'; import * as C from './js/compress.js';
 import { help as openHelp } from './js/help.js';
 import { checkUpdate, languageMenu, onInstall, support, setFeedback } from './js/welcome.js'; import { print, batch } from './js/print.js';
-import * as J from './js/join.js'; import './js/printer.js';
+import * as J from './js/join.js'; import './js/printer.js'; import './js/docinfo.js';
 
 const VIEWS = { read: 'vRead', join: 'vJoin', comp: 'vComp' }; let view = 'read';
 // Kelompok alat di bilah atas
-let group = 'home'; const OF = { edit: 'edit', sign: 'edit', pen: 'note', mark: 'note', erase: 'note', hl: 'note', ul: 'note', sq: 'note', st: 'note', note: 'note', stamp: 'note' }, tabs = [...document.querySelectorAll('[data-rb]')];
+let group = 'home'; const tabs = [...document.querySelectorAll('[data-rb]')];
 function marks() { const r = !$('vRead').hidden; for (const b of tabs) b.setAttribute('aria-selected', r && b.dataset.rb === group); $('mJoin').setAttribute('aria-selected', view === 'join'); $('mComp').setAttribute('aria-selected', view === 'comp'); for (const g of document.querySelectorAll('.grp')) g.hidden = g.dataset.g !== group; document.body.dataset.g = group; }
-for (const b of tabs) b.onclick = () => { if (b.dataset.rb !== group && OF[$('pages').dataset.tool] && OF[$('pages').dataset.tool] !== b.dataset.rb) setTool('text'); group = b.dataset.rb; mode('read'); };
+const holds = (g, t) => !!document.querySelector(`.grp[data-g=${g}] [data-tool=${t}],.grp[data-g=${g}] [data-for="[data-tool=${t}]"]`); // alat tetap aktif bila ada juga di tab yang dibuka
+for (const b of tabs) b.onclick = () => { const t = $('pages').dataset.tool; if (b.dataset.rb !== group && t !== 'text' && t !== 'hand' && !holds(b.dataset.rb, t)) setTool('text'); group = b.dataset.rb; mode('read'); };
+// Jalan pintas di pita: meneruskan klik ke tombol aslinya, dan ikut menyala saat tombol aslinya menyala
+for (const b of document.querySelectorAll('[data-for]')) { const to = document.querySelector(b.dataset.for), sync = () => { const p = to.getAttribute('aria-pressed'); p === null ? b.removeAttribute('aria-pressed') : b.setAttribute('aria-pressed', p); }; b.onclick = () => to.click(); sync(); new MutationObserver(sync).observe(to, { attributes: true, attributeFilter: ['aria-pressed'] }); }
+$('bFileOpen').onclick = () => $('fRead').click(); $('bCloseDoc').onclick = () => closeDoc(S.cur); $('zW').onclick = () => setZoom('width'); $('zP').onclick = () => setZoom('page'); $('z1').onclick = () => setZoom(1);
 function mode(m) { view = m; for (const k in VIEWS) $(VIEWS[k]).hidden = k !== m; marks(); if (m === 'read' && S.cur) layout(); J.hooks.title(); }
 J.hooks.title = C.hooks.title = () => { openButtons(); const n = J.items.length, c = C.items.length; document.title = view === 'join' ? (n ? tr`Gabung ${n} file - PinaPDF` : tr`Gabung file - PinaPDF`) : view === 'comp' ? (c ? tr`Kompres ${c} file - PinaPDF` : tr`Kompres PDF - PinaPDF`) : title(); };
 const adder = () => view === 'comp' ? C : J; // daftar yang sedang tampil
@@ -21,7 +25,7 @@ $('mJoin').onclick = () => mode('join'); $('bOpen').onclick = () => $('fRead').c
 $('bOffice').onclick = () => $('fOffice').click(); $('fOffice').onchange = e => { const f = [...e.target.files]; e.target.value = ''; read(f); };
 $('bSide').onclick = () => { $('side').hidden = !$('side').hidden; };
 const help = tab => openHelp(typeof tab === 'string' ? tab : 'keys', { support, checkUpdate }); setFeedback(() => help('say'));
-$('bHelp').onclick = help;
+$('bHelp').onclick = help; $('hKeys').onclick = () => help('keys'); $('hSay').onclick = () => help('say'); $('hInfo').onclick = () => help('about'); $('hUpd').onclick = () => checkUpdate(); $('hSup').onclick = () => support();
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, reading = !$('vRead').hidden, typing = e.target.matches('input,textarea,select'), go = f => { e.preventDefault(); f(); };
   if (k === 'f1') return go(help); if (c && k === 'o') return go(() => $({ read: 'fRead', join: 'fJoin', comp: 'fComp' }[view]).click()); if (!reading || !S.cur) return;

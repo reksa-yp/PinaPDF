@@ -17,11 +17,11 @@ function* placed(node, b) { // tiap pemakaian gambar di halaman, berurutan: { n,
   }
 }
 // Kotak gambar dengan bentuk yang sama seperti objek tambahan: jangkar kiri bawah, lebar, tinggi, sudut. flip = gambar tercermin.
-export async function imagesOf(P) {
+export async function imagesOf(P, every) { // every: termasuk gambar satu halaman penuh
   const page = (await docOf(P.src)).getPage(P.i), size = page.getSize(), out = [];
   for (const { n, ref, m } of placed(page.node, content(page.node))) {
     if (P.cut?.includes(n)) continue; const [a, b, c, d, e, f] = m, w = Math.hypot(a, b), h = Math.hypot(c, d); if (w < 4 || h < 4 || Math.abs(a * c + b * d) > w * h * .02 || !(ref instanceof L.PDFRef)) continue;
-    if (w * h > size.width * size.height * .85) continue; // hasil scan atau latar satu halaman penuh tidak ikut tergeser
+    if (!every && w * h > size.width * size.height * .85) continue; // hasil scan atau latar satu halaman penuh tidak ikut tergeser
     const flip = a * d - b * c < 0; out.push({ n, t: 'img', x: flip ? e + c : e, y: flip ? f + d : f, w, h, ang: Math.round(Math.atan2(b, a) * 1800 / Math.PI) / 10, flip, from: { src: P.src, ref } });
   } return out;
 }

@@ -35,7 +35,7 @@ function draw() {
 }
 function reopen2(n) { if (n.path) return reopen(n.path, n.page); toast(tr`Catatan ini diambil dari PDF yang belum disimpan, jadi halaman asalnya tidak bisa dibuka.`); }
 $('bNotes').onclick = () => { const h = $('notes').hidden = !$('notes').hidden; $('bNotes').setAttribute('aria-pressed', !h); repaint(); };
-$('nTake').onmousedown = e => e.preventDefault(); $('nTake').onclick = () => S.cur ? snap.text() : toast(tr`Buka PDF dulu.`); $('nAdd').onclick = add; $('ntopic').onchange = e => { data.cur = e.target.value; keep(); draw(); };
+$('nX').onclick = () => $('bNotes').click(); $('nTake').onmousedown = e => e.preventDefault(); $('nTake').onclick = () => S.cur ? snap.text() : toast(tr`Buka PDF dulu.`); $('nAdd').onclick = add; $('ntopic').onchange = e => { data.cur = e.target.value; keep(); draw(); };
 $('nEdit').onclick = async () => { const t = topic(), r = await ask(tr`Ganti judul`, t.title); if (r) { t.title = r; keep(); draw(); } };
 $('nDel').onclick = async () => { const t = topic(); if (!await modal(tr`Hapus topik ini?`, tr`"${t.title}" dan ${t.items.length} catatan di dalamnya akan dihapus.`, [[tr`Batal`, null], [tr`Hapus`, 1, 'main']])) return; data.topics = data.topics.filter(x => x !== t); data.cur = data.topics.at(-1)?.id || null; keep(); draw(); repaint(); };
 $('nExp').onclick = async () => {

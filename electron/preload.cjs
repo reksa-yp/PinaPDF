@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('pinapdf', {
   saveTo: (file, bytes) => ipc.invoke('saveTo', file, bytes),
   saveMany: (files, source) => ipc.invoke('saveMany', files, source),
   reveal: () => ipc.send('reveal'),
+  revealFile: f => ipc.send('revealFile', f),
   load: name => ipc.invoke('load', name),
   store: (name, text) => ipc.invoke('store', name, text),
   copyImage: png => ipc.invoke('copyImage', png),

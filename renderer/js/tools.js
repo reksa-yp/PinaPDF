@@ -10,7 +10,7 @@ export let tool = 'text', sig = null; export const extra = { active: t => tool =
 export const snap = { note: null }; // note: fungsi dari notes.js
 window.pinapdf.load('signature').then(async s => { if (s) { await image(s); sig = s; strip(); } });
 
-export function setTool(t) { if (t !== 'text' && t !== 'snap' && !editable()) return; if (tool === 'edit' && t !== 'edit') extra.edit.leave(); tool = t; box.dataset.tool = t; box.toggleAttribute('data-pick', PICK.includes(t)); for (const b of document.querySelectorAll('[data-tool]')) if (b !== box) b.setAttribute('aria-pressed', b.dataset.tool === t); strip(); }
+export function setTool(t) { if (!['text', 'snap', 'hand'].includes(t) && !editable()) return; if (tool === 'edit' && t !== 'edit') extra.edit.leave(); tool = t; box.dataset.tool = t; box.toggleAttribute('data-pick', PICK.includes(t)); for (const b of document.querySelectorAll('[data-tool]')) if (b !== box) b.setAttribute('aria-pressed', b.dataset.tool === t); strip(); }
 for (const b of document.querySelectorAll('button[data-tool]')) b.onclick = () => setTool(tool === b.dataset.tool ? 'text' : b.dataset.tool);
 on.show.push(d => { if (!d || tool !== 'text') setTool('text'); });
 export function strip() { // baris pilihan warna dan ukuran

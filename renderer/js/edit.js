@@ -6,7 +6,7 @@ import { imagesOf, preview, viewWithout } from './images.js';
 import { loadPdf, proxy, rotation, sigBox, image, textWidth, FONTS, LINE, BASE, charset } from './core.js';
 import { setTool, strip, extra, touches, dragOn } from './tools.js';
 const box = $('pages'), COLORS = ['#1a1a19', '#d7261e', '#1557d6', '#0a8a3a', '#ffffff'], CN = [tr`Hitam`, tr`Merah`, tr`Biru`, tr`Hijau`, tr`Putih`];
-const style = { font: 'sans', size: 12, c: '#1a1a19', b: false, i: false, ...pref.get('edit', {}) }; let mode = 'pick', sel = null, ed = null, pic = null; // sel: id objek terpilih, ed: teks yang sedang diketik, pic: gambar asli PDF yang terpilih { pid, a }
+const style = { font: 'sans', size: 12, c: '#1a1a19', b: false, i: false, ...pref.get('edit', {}) }; let black = false, mode = 'pick', sel = null, ed = null, pic = null; // sel: id objek terpilih, ed: teks yang sedang diketik, pic: gambar asli PDF yang terpilih { pid, a }
 const MODES = [['pick', 'text', tr`Pilih atau ubah`], ['text', 'addt', tr`Tambah teks`], ['img', 'img', tr`Gambar`], ['cover', 'cover', tr`Penutup`], ['rect', 'rect', tr`Kotak`], ['line', 'line', tr`Garis`]];
 const isBox = a => a.t !== 'ink', rad = d => d * Math.PI / 180;
 const local = (a, x, y) => { const r = rad(a.ang), dx = x - a.x, dy = y - a.y; return [dx * Math.cos(r) + dy * Math.sin(r), dy * Math.cos(r) - dx * Math.sin(r)]; };
@@ -86,7 +86,7 @@ export function remove() {
 
 // ---------- Baris alat ----------
 function drawStrip(s) {
-  for (const [m, ic, t] of MODES) { const b = btn(t, () => m === 'img' ? $('fImg').click() : (flush(), pick(null), mode = m, strip())); b.prepend(icon(ic)); b.setAttribute('aria-pressed', mode === m); s.append(b); } s.append(el('hr'));
+  for (const [m, ic, t] of MODES) { const b = btn(t, () => m === 'img' ? $('fImg').click() : (flush(), pick(null), mode = m, black = false, strip())); b.prepend(icon(ic)); b.setAttribute('aria-pressed', mode === m); s.append(b); } s.append(el('hr'));
   const f = select(Object.entries(FONTS).map(([k, v]) => [k, v.name]), style.font), z = el('input'); f.setAttribute('aria-label', tr`Jenis huruf`); f.onchange = () => restyle('font', f.value); z.type = 'number'; z.min = 4; z.max = 200; z.step = 'any'; z.value = Math.round(style.size * 10) / 10; z.className = 'num'; z.title = tr`Ukuran huruf`; z.setAttribute('aria-label', tr`Ukuran huruf`); z.onchange = () => { const n = +z.value; if (n >= 4 && n <= 200) restyle('size', n); else z.value = style.size; }; s.append(f, z);
   for (const [k, t, c] of [['b', 'B', tr`Huruf tebal`], ['i', 'I', tr`Huruf miring`]]) { const b = btn(t, () => restyle(k, !style[k]), 'bi ' + k); b.title = c; b.setAttribute('aria-label', c); b.setAttribute('aria-pressed', style[k]); s.append(b); }
   COLORS.forEach((c, n) => { const b = btn(null, () => restyle('c', c), 'sw'); b.style.setProperty('--c', c); b.title = CN[n]; b.setAttribute('aria-label', CN[n]); b.setAttribute('aria-pressed', style.c === c); s.append(b); });
@@ -125,8 +125,8 @@ async function down(e, pg, i, v, at) {
   dragOn(e, pg, ev => {
     const [x, y] = at(ev); if (Math.hypot(x - sx, y - sy) < 4) return;
     if (m === 'line') { let X = x, Y = y; if (ev.shiftKey) Math.abs(x - sx) > Math.abs(y - sy) ? Y = sy : X = sx; a = { id: a?.id || uid(), t: 'ink', c: style.c, w: 1.5, a: 1, pts: [px, py, ...v.convertToPdfPoint(X, Y)] }; }
-    else { const [X, Y] = v.convertToPdfPoint(Math.min(x, sx), Math.max(y, sy)); a = { id: a?.id || uid(), t: 'rect', x: X, y: Y, w: Math.abs(x - sx) / v.scale, h: Math.abs(y - sy) / v.scale, ang, ...(m === 'cover' ? { fill: a?.fill || colors(pg, { x: px, y: py, w: 2, h: 2, ang })[0] } : { c: style.c, sw: 1.5 }) }; } paint(pg, [...P.ann, a]);
-  }, () => { mode = 'pick'; if (a) { sel = a.id; put([...P.ann, a]); } strip(); });
+    else { const [X, Y] = v.convertToPdfPoint(Math.min(x, sx), Math.max(y, sy)); a = { id: a?.id || uid(), t: 'rect', x: X, y: Y, w: Math.abs(x - sx) / v.scale, h: Math.abs(y - sy) / v.scale, ang, ...(m === 'cover' ? { fill: black ? '#000000' : a?.fill || colors(pg, { x: px, y: py, w: 2, h: 2, ang })[0] } : { c: style.c, sw: 1.5 }) }; } paint(pg, [...P.ann, a]);
+  }, () => { mode = 'pick'; black = false; if (a) { sel = a.id; put([...P.ann, a]); } strip(); });
 }
 // Objek o digeser mengikuti kursor; null selama kursor belum bergerak 4 piksel dari titik awal
 function shifted(o, v, [x, y], sx, sy, px, py) { if (Math.hypot(x - sx, y - sy) < 4) return null; const [X, Y] = v.convertToPdfPoint(x, y), dx = X - px, dy = Y - py; return o.t === 'ink' ? { ...o, pts: o.pts.map((n, j) => n + (j % 2 ? dy : dx)) } : { ...o, x: o.x + dx, y: o.y + dy }; }
@@ -155,5 +155,6 @@ addEventListener('keydown', e => {
   if (e.key === 'Delete' || e.key === 'Backspace') { stop(); remove(); } else if (e.key === 'Escape') { stop(); pick(null); } else if (e.key === 'Enter' && f.a.t === 'text') { stop(); openEditor(pageEl(f.i), f.a); }
   else if (g) { stop(); const v = viewOf(pageEl(f.i)), k = e.shiftKey ? 10 : 1, o = v.convertToPdfPoint(0, 0), q = v.convertToPdfPoint(g[0] * k * v.scale, g[1] * k * v.scale), dx = q[0] - o[0], dy = q[1] - o[1]; change(f, f.a.t === 'ink' ? { ...f.a, pts: f.a.pts.map((n, j) => n + (j % 2 ? dy : dx)) } : { ...f.a, x: f.a.x + dx, y: f.a.y + dy }); }
 }, true);
-extra.edit = { strip: drawStrip, down, leave: () => { flush(); pick(null); mode = 'pick'; const f = find(sel); sel = null; hov?.remove(); if (f) paint(pageEl(f.i)); } };
+extra.edit = { go(m, tint) { if (!extra.active('edit')) setTool('edit'); if (!extra.active('edit')) return; if (m === 'img') return $('fImg').click(); flush(); pick(null); mode = m; black = !!tint; strip(); }, strip: drawStrip, down, leave: () => { flush(); pick(null); mode = 'pick'; const f = find(sel); sel = null; hov?.remove(); if (f) paint(pageEl(f.i)); } };
 on.show.push(() => { sel = pic = null; });
+for (const [id, m, tint] of [['eText', 'text'], ['eImg', 'img'], ['eRect', 'rect'], ['eLine', 'line'], ['eCover', 'cover'], ['eBlack', 'cover', true]]) $(id).onclick = () => extra.edit.go(m, tint);
