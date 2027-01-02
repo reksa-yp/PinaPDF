@@ -2,9 +2,9 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Demo PinaPDF Android</title>
-<meta name="claude:search" content="Demo interaktif PinaPDF untuk Android: pembaca PDF di layar HP dengan warna biru dan tekstur nanas. Pengguna membuka PDF, menyorot, mencoret, menempel stempel dan tanda tangan, mengatur halaman, menggabungkan file dan foto, serta mengompres. Susunannya mirip aplikasi pembaca PDF di Android.">
+<meta name="claude:search" content="Demo interaktif PinaPDF untuk Android: pembaca PDF di layar HP dengan warna biru dan tekstur nanas. Pengguna membuka PDF, mengubah teks dan gambar, menyorot, mencoret, menempel stempel dan tanda tangan, mengatur halaman, menggabungkan file dan foto, serta mengompres. Susunannya mirip aplikasi pembaca PDF di Android.">
 <style>
 /* Warna sama dengan PinaPDF Windows: biru tua, kuning mangga hanya untuk tombol utama dan pilihan */
 @font-face{font-family:Onest;src:url(font/onest.woff2);font-weight:100 900}
@@ -48,6 +48,9 @@ h1,h2,p{margin:0}h1,h2{font-family:var(--head);line-height:1.15}
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></symbol>
 <symbol id="i-ins" viewBox="0 0 24 24"><path d="M6 3h8l4 4v4M6 3v18h6M18 14v7M14.500 17.500h7"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l4 4v12H4V5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 5h9M8.500 5v13M6 18h5M13 18l1-3.500 5-5 2.500 2.500-5 5z"/></symbol>
+<symbol id="i-addt" viewBox="0 0 24 24"><path d="M4 5h10M9 5v14M17 13v8M13 17h8"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/><circle cx="16" cy="9" r="1.500"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
 <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3.2"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/></symbol>
@@ -69,7 +72,7 @@ body{display:flex;align-items:center;justify-content:center;gap:clamp(32px,7vw,1
 .bar{background:var(--navy);color:#fff;display:flex;align-items:center;gap:0;padding:calc(6px + env(safe-area-inset-top)) 4px 6px;flex:none}.bar button:active{background:#24497f!important}
 .bar .t{flex:1;padding:0 6px;line-height:1.25}.bar .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .t small{color:#bdd0ec;font-size:13px;font-variant-numeric:tabular-nums}
 </style>
-<section id="about"><h1>PinaPDF di HP Android</h1><p>Demo ini memakai mesin PDF yang sama dengan versi Windows. Coba langsung di layar HP di samping.</p><p><b>Sudah berfungsi:</b> buka PDF dari perangkat Anda, sorot, pena, stempel, tanda tangan, atur halaman, gabung PDF dan foto, kompres, cari teks.</p><p>File contohnya dibuat untuk demo. File Anda tidak diunggah ke mana pun.</p></section>
+<section id="about"><h1>PinaPDF di HP Android</h1><p>Demo ini memakai mesin PDF yang sama dengan versi Windows. Coba langsung di layar HP di samping.</p><p><b>Sudah berfungsi:</b> buka PDF dari perangkat Anda, edit teks dan gambar, sorot, pena, stempel, tanda tangan, atur halaman, gabung PDF dan foto, kompres, cari teks.</p><p>File contohnya dibuat untuk demo. File Anda tidak diunggah ke mana pun.</p></section>
 <div id="phone">
 
 <style>
@@ -97,17 +100,19 @@ body{display:flex;align-items:center;justify-content:center;gap:clamp(32px,7vw,1
 #pages{flex:1;overflow:auto;background:var(--desk);padding:10px 0 24px;overscroll-behavior:contain;touch-action:pan-x pan-y}#pages.draw{touch-action:none}
 .page{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 2px #0a1f4240,0 4px 14px #0a1f4240;user-select:none;-webkit-user-select:none}.page canvas{position:absolute;inset:0;width:100%;height:100%}.page .ov{pointer-events:none}.page .soft{mix-blend-mode:multiply}#pages.night .page{filter:invert(.9) hue-rotate(180deg)}
 .wrap{flex:1;display:flex;flex-direction:column;position:relative;min-height:0}#num{position:absolute;right:12px;top:12px;background:#102f5ee6;color:#fff;border-radius:16px;padding:5px 12px;font-size:14px;font-variant-numeric:tabular-nums;pointer-events:none;transition:opacity .25s ease-out}#num.off{opacity:0}input::-webkit-search-cancel-button{display:none}
-.tb{display:flex;border-top:1px solid var(--line);background:var(--bg);padding:5px 4px calc(5px + env(safe-area-inset-bottom));flex:none}.tb button{flex:1;flex-direction:column;gap:3px;font-size:13px;line-height:1.15;padding:5px 2px;min-height:60px}.tb svg.i{color:var(--icon)}
+.tb{display:flex;border-top:1px solid var(--line);background:var(--bg);padding:5px 4px calc(5px + env(safe-area-inset-bottom));flex:none}.tb button{flex:1 1 0;flex-direction:column;gap:3px;font-size:13px;line-height:1.15;padding:5px 2px;min-height:60px}.tb svg.i{color:var(--icon)}
 #opt{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);background:var(--bg);padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:none;min-height:71px}#opt p{flex:1;font-size:14px;color:var(--mute);line-height:1.3;padding-right:6px}.sw{width:44px;min-height:44px;padding:0;border-radius:50%;background:none!important}.sw::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--c);border:1px solid #0003}.sw[aria-pressed=true]::before{outline:3px solid var(--hot);outline-offset:2px}#opt .sp{flex:1}
 #put{position:absolute;outline:2px dashed #1557a8;outline-offset:3px;touch-action:none;cursor:move;z-index:2}#put canvas,#put img{width:100%;height:100%;display:block;position:static}#put i{position:absolute;right:-22px;bottom:-22px;width:40px;height:40px;display:grid;place-items:center;cursor:nwse-resize}#put i::before{content:"";width:20px;height:20px;border-radius:50%;background:#1557a8;border:3px solid #fff;box-shadow:0 1px 4px #0006}
+#edt{background:var(--bg);border-bottom:1px solid var(--line);padding:10px 12px 8px;flex:none}#edt textarea{display:block;width:100%;height:76px;resize:none;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;padding:10px 12px}#edt div{display:flex;align-items:center;margin-top:4px}#edt #eC{margin:0}#edt b{min-width:30px;text-align:center;font-variant-numeric:tabular-nums}#eB{font-weight:800}#eB[aria-pressed=true]{background:var(--pick);color:var(--pickink)}#edt .sp{flex:1}#edt .sw{width:36px}#edt .sw::before{width:24px;height:24px}#edt .ic{width:42px}#edt .big{gap:10px}#edt .big button{flex:1}
 #fbar{display:flex;align-items:center;background:var(--bg);border-bottom:1px solid var(--line);padding:4px}#fbar input{flex:1;height:48px;border:0;background:none;padding:0 12px;outline:0}#fbar span{font-size:14px;color:var(--mute);white-space:nowrap}
 </style>
 <section class="scr" id="read" hidden>
 <header class="bar"><button class="ic" id="rBack" aria-label="Kembali"><svg class="i"><use href="#i-back"/></svg></button><div class="t"><b id="rName"></b><small id="rInfo"></small></div><button class="ic" id="rUndo" aria-label="Urungkan"><svg class="i"><use href="#i-undo"/></svg></button><button class="ic" id="rFind" aria-label="Cari teks"><svg class="i"><use href="#i-find"/></svg></button><button class="ic" id="rMore" aria-label="Menu dokumen"><svg class="i"><use href="#i-more"/></svg></button></header>
 <div id="fbar" hidden><input id="fq" type="search" placeholder="Cari teks di dokumen" aria-label="Cari teks di dokumen" enterkeyhint="search"><span id="fn" role="status"></span><button class="ic" id="fNext" aria-label="Hasil berikutnya"><svg class="i"><use href="#i-down"/></svg></button><button class="ic" id="fX" aria-label="Tutup pencarian"><svg class="i"><use href="#i-x"/></svg></button></div>
+<div id="edt" hidden><textarea id="eT" aria-label="Isi teks" spellcheck="false" autocapitalize="off"></textarea><div><button class="ic" id="eM" aria-label="Perkecil huruf">A−</button><b id="eS"></b><button class="ic" id="eP" aria-label="Perbesar huruf">A+</button><button class="ic" id="eB" aria-label="Huruf tebal">B</button><div id="eC"></div><span class="sp"></span><button class="ic" id="eD" aria-label="Hapus teks"><svg class="i"><use href="#i-trash"/></svg></button></div><div class="big"><button class="line" id="eX">Batal</button><button class="main" id="eOk">Simpan</button></div></div>
 <div class="wrap"><div id="pages" tabindex="0" aria-label="Isi dokumen"></div><div id="num"></div></div>
 <div id="opt" hidden></div>
-<div class="tb" id="tb"><button data-tool="hl"><svg class="i"><use href="#i-hl"/></svg>Sorot</button><button data-tool="pen"><svg class="i"><use href="#i-pen"/></svg>Pena</button><button data-tool="stamp"><svg class="i"><use href="#i-stamp"/></svg>Stempel</button><button data-tool="sign"><svg class="i"><use href="#i-sign"/></svg>Tanda tangan</button><button data-tool="org"><svg class="i"><use href="#i-view"/></svg>Halaman</button></div>
+<div class="tb" id="tb"><button data-tool="edit"><svg class="i"><use href="#i-edit"/></svg>Edit</button><button data-tool="hl"><svg class="i"><use href="#i-hl"/></svg>Sorot</button><button data-tool="pen"><svg class="i"><use href="#i-pen"/></svg>Pena</button><button data-tool="stamp"><svg class="i"><use href="#i-stamp"/></svg>Stempel</button><button data-tool="sign"><svg class="i"><use href="#i-sign"/></svg>Tanda tangan</button><button data-tool="org"><svg class="i"><use href="#i-view"/></svg>Halaman</button></div>
 </section>
 
 <style>
@@ -138,7 +143,7 @@ body{display:flex;align-items:center;justify-content:center;gap:clamp(32px,7vw,1
 </style>
 <div id="menu" hidden></div><div id="veil" hidden></div><div id="sheet" role="dialog" aria-modal="true" tabindex="-1" hidden></div><div id="toast" role="status" hidden></div>
 </div>
-<input type="file" id="fPdf" accept=".pdf,application/pdf" hidden><input type="file" id="fMix" accept=".pdf,application/pdf,image/*" multiple hidden><input type="file" id="fImg" accept="image/*" multiple hidden>
+<input type="file" id="fPdf" accept=".pdf,application/pdf" hidden><input type="file" id="fMix" accept=".pdf,application/pdf,image/*" multiple hidden><input type="file" id="fPut" accept="image/*" hidden><input type="file" id="fImg" accept="image/*" multiple hidden>
 <script>window.pinapdf={lang:'id'}</script>
 <script src="lib/pdf-lib.min.js"></script>
 <script type="module" src="app.js"></script>

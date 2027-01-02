@@ -4,6 +4,7 @@ import { $, el, icon, sizeText, stem, uid } from './engine/ui.js';
 import { isSoft, isMark, HL, touch, stampSize, drawMark } from './engine/markup.js';
 import { optimize } from './engine/optimize.js';
 import { samples } from './samples.js';
+import { runsOf, picsOf, fresh, inBox, objectOf, newText, sized, keepTop, plain, takeOut, sigBox } from './edit.js';
 
 const docs = []; let cur = null, tab = 'home', tool = null, zoom = 1, night = false, work = null;
 const save = window.claude?.use?.('downloads').catch(() => null);
@@ -36,12 +37,12 @@ function pic(d) { const b = el('span', 'pic'), P = d.pages[0]; if (d.picOf === P
 function fileRow(d) {
   const r = el('div', 'file'), b = el('button'); b.append(pic(d), names(d.name, `${d.pages.length} halaman, ${sizeText(d.size)}, ${d.when}`)); act(b, () => open(d)); r.append(b); if (d.star) { const s = el('span', 'st'); s.append(icon('star')); r.append(s); } r.append(ib('more', 'Menu ' + d.name, () => docMenu(d))); return r;
 }
-const TOOLS = [['join', 'Gabung file', 'Satukan PDF dan foto jadi satu', () => startJoin()], ['press', 'Kompres PDF', 'Perkecil untuk email dan WhatsApp', () => startPress()], ['imgs', 'Foto ke PDF', 'Dari kamera atau galeri', () => startJoin(true)], ['sign', 'Tanda tangan', 'Bubuhkan di dokumen', () => pickDoc('Tanda tangani yang mana?', async d => { await open(d); setTool('sign'); })], ['hl', 'Sorot dan coret', 'Tandai bagian penting', () => pickDoc('Tandai dokumen yang mana?', async d => { await open(d); setTool('hl'); })], ['view', 'Atur halaman', 'Urutkan, putar, pisahkan, hapus', () => pickDoc('Atur halaman yang mana?', async d => { await open(d); organize(); })]];
+const TOOLS = [['edit', 'Edit isi PDF', 'Ubah teks dan gambar yang ada', () => pickDoc('Edit dokumen yang mana?', async d => { await open(d); if (editable()) setTool('edit'); })], ['join', 'Gabung file', 'Satukan PDF dan foto jadi satu', () => startJoin()], ['press', 'Kompres PDF', 'Perkecil untuk email dan WhatsApp', () => startPress()], ['imgs', 'Foto ke PDF', 'Dari kamera atau galeri', () => startJoin(true)], ['sign', 'Tanda tangan', 'Bubuhkan di dokumen', () => pickDoc('Tanda tangani yang mana?', async d => { await open(d); setTool('sign'); })], ['hl', 'Sorot dan coret', 'Tandai bagian penting', () => pickDoc('Tandai dokumen yang mana?', async d => { await open(d); setTool('hl'); })], ['view', 'Atur halaman', 'Urutkan, putar, pisahkan, hapus', () => pickDoc('Atur halaman yang mana?', async d => { await open(d); organize(); })]];
 function home() {
   const b = $('hbody'), q = $('hq').value.trim().toLowerCase(); b.replaceChildren(); $('fab').hidden = tab === 'tools';
   for (const t of document.querySelectorAll('[data-tab]')) t.setAttribute('aria-selected', t.dataset.tab === tab);
   if (tab === 'tools' && !q) { b.append(el('h2', '', 'Semua alat')); for (const [i, a, s, f] of TOOLS) { const r = el('button', 'tl'); r.append(icon(i), names(a, s), icon('right')); b.append(act(r, f)); } return; }
-  if (tab === 'home' && !q) { const k = el('div', 'quick'); for (const [i, a, , f] of TOOLS.slice(0, 4)) { const c = el('button'); c.append(icon(i), a); k.append(act(c, f)); } b.append(k); }
+  if (tab === 'home' && !q) { const k = el('div', 'quick'); for (const [i, a, , f] of TOOLS.slice(0, 5)) { const c = el('button'); c.append(icon(i), a); k.append(act(c, f)); } b.append(k); }
   const l = docs.filter(d => (q || tab !== 'star' || d.star) && d.name.toLowerCase().includes(q)); b.append(el('h2', '', q ? 'Hasil pencarian' : tab === 'star' ? 'Berbintang' : 'Terakhir dibuka')); for (const d of l) b.append(fileRow(d));
   if (!l.length) { const n = el('div', 'none'); n.append(el('b', '', q ? 'Tidak ada yang cocok' : 'Belum ada file berbintang'), q ? 'Coba kata lain dari nama filenya.' : 'Buka menu titik tiga di sebuah file, lalu pilih Beri bintang.'); b.append(n); }
 }
@@ -73,17 +74,17 @@ function layout() {
 }
 function head() { $('rName').textContent = cur.name; $('rInfo').textContent = `${cur.pages.length} halaman`; $('rUndo').disabled = !cur.undo.length; }
 async function paint(b) {
-  const k = b.P.id + '|' + zoom.toFixed(2) + '|' + b.P.rot + '|' + b.P.ann.length + '|' + (b.P.ann.at(-1)?.id || ''); if (b.key === k) return; b.key = k; const v = viewport(b.P, 1);
-  try { const c = await renderPage(b.P, Math.min(4, b.clientWidth / v.width * Math.min(2.5, devicePixelRatio || 1))); if (b.key !== k) return; c.className = 'pg'; b.querySelector('.pg')?.remove(); b.prepend(c); over(b); } catch (x) { if (b.key === k) b.key = null; console.warn(x.message); }
+  const k = b.P.id + '|' + zoom.toFixed(2) + '|' + b.P.rot + '|' + b.P.ann.length + '|' + (b.P.ann.at(-1)?.id || '') + '|' + (b.P.cut || '') + '|' + b.P.ann.map(a => a.id).join('').length + (b.P.rev || ''); if (b.key === k) return; b.key = k; const v = viewport(b.P, 1);
+  try { const c = await renderPage(b.P, Math.min(4, b.clientWidth / v.width * Math.min(2.5, devicePixelRatio || 1))); if (b.key !== k) return; c.className = 'pg'; b.querySelector('.pg')?.remove(); b.prepend(c); over(b, E?.b === b && E.kind === 'text' ? E.a : undefined); } catch (x) { if (b.key === k) b.key = null; console.warn(x.message); }
 }
 function over(b, live) { // coretan yang sedang dibuat dan hasil pencarian
   const c = b.querySelector('.ov'), r = Math.min(2, devicePixelRatio || 1), W = Math.round(b.clientWidth * r); c.width = W; c.height = Math.round(b.clientHeight * r); const g = c.getContext('2d'), v = viewport(b.P, W / viewport(b.P, 1).width);
-  const f = finds.map((q, n) => ({ ...q, n })).filter(q => q.P === b.P).map(q => ({ t: 'mark', k: 'hl', c: q.n === fi ? '#ff9800' : '#ffe14d', a: .75, quads: q.quads })), all = live ? [...f, live] : f; c.classList.toggle('soft', all.every(isSoft)); if (all.length) drawAnn(g, all, v);
+  const f = finds.map((q, n) => ({ ...q, n })).filter(q => q.P === b.P).map(q => ({ t: 'mark', k: 'hl', c: q.n === fi ? '#ff9800' : '#ffe14d', a: .75, quads: q.quads })), all = live ? [...f, live] : f; c.classList.toggle('soft', all.every(isSoft)); if (all.length) drawAnn(g, all, v); if (tool === 'edit' && !E) outline(b, g, v);
 }
 function where() { const m = pagesEl.scrollTop + pagesEl.clientHeight * .4; let n = 1; for (const b of pagesEl.children) if (b.offsetTop <= m) n = b.i + 1; if (cur) { cur.page = n; $('num').textContent = `${n} / ${cur.pages.length}`; $('num').classList.remove('off'); clearTimeout(numT); numT = setTimeout(() => $('num').classList.add('off'), 1600); } }
 pagesEl.onscroll = where; new ResizeObserver(() => { if (cur && !$('read').hidden) setZoom(zoom, 0, 0); }).observe(pagesEl);
 function setZoom(z, x, y) {
-  z = Math.max(1, Math.min(5, z)); const k = z / zoom, sx = (pagesEl.scrollLeft + x) * k - x, sy = (pagesEl.scrollTop + y - 10) * k + 10 - y; zoom = z; for (const b of pagesEl.children) if (b.P) size(b); pagesEl.scrollLeft = sx; pagesEl.scrollTop = sy; clearTimeout(renderT); renderT = setTimeout(() => { for (const b of pagesEl.children) if (b.near) paint(b); }, 160);
+  z = Math.max(1, Math.min(5, z)); const k = z / zoom, sx = (pagesEl.scrollLeft + x) * k - x, sy = (pagesEl.scrollTop + y - 10) * k + 10 - y; zoom = z; for (const b of pagesEl.children) if (b.P) size(b); pagesEl.scrollLeft = sx; pagesEl.scrollTop = sy; clearTimeout(renderT); renderT = setTimeout(() => { for (const b of pagesEl.children) if (b.near) { paint(b); if (E?.b === b && E.kind === 'text') over(b, E.a); } }, 160);
 }
 let two = null; const mid = t => { const r = pagesEl.getBoundingClientRect(); return [(t[0].clientX + t[1].clientX) / 2 - r.left, (t[0].clientY + t[1].clientY) / 2 - r.top, Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)]; };
 pagesEl.addEventListener('touchstart', e => { if (e.touches.length === 2) { two = mid(e.touches); drop?.(); e.preventDefault(); } }, { passive: false });
@@ -92,6 +93,7 @@ pagesEl.addEventListener('touchend', () => { two = null; }); pagesEl.addEventLis
 
 // ---------- Mengubah ----------
 const editable = () => { if (cur.src.locked) { toast('PDF ini dikunci pemiliknya, jadi tidak bisa diubah.'); return false; } return true; };
+const patch = (i, o) => commit(cur.pages.map((P, k) => k === i ? { ...P, ...o } : P));
 function commit(pages) { cur.undo.push(cur.pages); cur.pages = pages; refresh(); }
 function refresh() {
   const old = [...pagesEl.children].map(b => b.P.id).join(), now = cur.pages.map(P => P.id).join(); cur.page = Math.min(cur.page, cur.pages.length);
@@ -104,10 +106,10 @@ const addAnn = (i, a) => commit(cur.pages.map((P, k) => k === i ? { ...P, ann: [
 
 const COLORS = { hl: ['#ffd400', '#7ddc6f', '#7cc4ff', '#ff9ec2'], pen: ['#d3261c', '#1557a8', '#1b7237', '#14284a'] }, color = { hl: '#ffd400', pen: '#d3261c' };
 function setTool(t) {
-  tool = t; $('put')?.remove(); placing = null; const o = $('opt'), draw = t === 'hl' || t === 'pen'; pagesEl.classList.toggle('draw', draw); $('tb').hidden = !!t; o.hidden = !t; o.replaceChildren(); if (!draw) return;
+  if (E) closeEdit(); tool = t; $('put')?.remove(); placing = null; for (const b of pagesEl.children) if (b.near) over(b); const o = $('opt'), draw = t === 'hl' || t === 'pen'; pagesEl.classList.toggle('draw', draw); $('tb').hidden = !!t; o.hidden = !t; o.replaceChildren(); if (t === 'edit') return editBar(o); if (!draw) return;
   const p = el('p', '', t === 'hl' ? 'Geser di atas teks' : 'Coret di halaman'); o.append(p); for (const c of COLORS[t]) { const b = el('button', 'sw'); b.style.setProperty('--c', c); b.setAttribute('aria-label', 'Warna ' + { '#ffd400': 'kuning', '#7ddc6f': 'hijau', '#7cc4ff': 'biru', '#ff9ec2': 'merah muda', '#d3261c': 'merah', '#1557a8': 'biru', '#1b7237': 'hijau', '#14284a': 'biru tua' }[c]); b.setAttribute('aria-pressed', c === color[t]); o.append(act(b, () => { color[t] = c; setTool(t); })); } o.append(act(el('button', 'main', 'Selesai'), () => setTool(null)));
 }
-for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { const t = b.dataset.tool; if (!editable()) return; if (t === 'org') organize(); else if (t === 'stamp') askStamp(); else if (t === 'sign') askSign(); else setTool(t); };
+for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { const t = b.dataset.tool; if (!editable()) return; if (t === 'org') organize(); else if (t === 'edit') setTool('edit'); else if (t === 'stamp') askStamp(); else if (t === 'sign') askSign(); else setTool(t); };
 
 // Letak tiap potongan teks dalam koordinat PDF
 const words = new WeakMap();
@@ -128,7 +130,7 @@ function pen(b) {
   const end = () => { live = from = start = null; drop = null; over(b); };
   b.onpointerdown = async e => { if (!e.isPrimary || e.button) return; start = [e.clientX, e.clientY, e.timeStamp]; if (tool === 'pen') { b.setPointerCapture(e.pointerId); const p = at(e); live = { t: 'ink', c: color.pen, w: 2, a: 1, pts: [...p, ...p] }; drop = end; over(b, live); } else if (tool === 'hl') { b.setPointerCapture(e.pointerId); const p = at(e); drop = end; live = { t: 'mark', k: 'hl', c: color.hl, a: HL, quads: [] }; const mine = live; list = await textOf(b.P); if (live === mine) { from = near(list, ...p); if (!from) { toast('Tidak ada teks di halaman ini untuk disorot.'); end(); } } } };
   b.onpointermove = e => { if (!live) return; const p = at(e); if (live.t === 'ink') live.pts.push(...p); else if (from) live.quads = span(list, from, near(list, ...p)); else return; over(b, live); };
-  b.onpointerup = e => { const s = start, a = live, tap = s && Math.hypot(e.clientX - s[0], e.clientY - s[1]) < 8 && e.timeStamp - s[2] < 400; end(); if (!s) return; if (a) { if (a.t === 'ink' ? a.pts.length > 6 : a.quads.length) addAnn(b.i, a); return; } if (tap && !tool) onTap(b, at(e), e); };
+  b.onpointerup = e => { const s = start, a = live, tap = s && Math.hypot(e.clientX - s[0], e.clientY - s[1]) < 8 && e.timeStamp - s[2] < 400; end(); if (!s) return; if (a) { if (a.t === 'ink' ? a.pts.length > 6 : a.quads.length) addAnn(b.i, a); return; } if (tap && !tool) onTap(b, at(e), e); else if (tap && tool === 'edit' && !E) tapEdit(b, at(e)); };
   b.onpointercancel = end;
 }
 let tapT = 0; function onTap(b, [x, y], e) {
@@ -139,12 +141,47 @@ let tapT = 0; function onTap(b, [x, y], e) {
 
 // Stempel dan tanda tangan: ditaruh dulu, digeser dan diperbesar, lalu ditempel
 let placing = null;
-function place(node, w, h, done) { // w dan h dalam titik PDF
-  setTool('put'); const b = pagesEl.children[cur.page - 1], v = viewport(b.P, 1), p = el('div'), i = el('i'); p.id = 'put'; const m = { x: (v.width - w) / 2, y: 0, w, h }, px = b.clientWidth / v.width; m.y = Math.max(8, Math.min(v.height - h - 8, (pagesEl.scrollTop + pagesEl.clientHeight * .5 - b.offsetTop) / px - h / 2));
-  const draw = () => { m.w = Math.max(30, Math.min(v.width, m.w)); m.h = m.w * h / w; m.x = Math.max(0, Math.min(v.width - m.w, m.x)); m.y = Math.max(0, Math.min(v.height - m.h, m.y)); p.style.cssText = `left:${m.x / v.width * 100}%;top:${m.y / v.height * 100}%;width:${m.w / v.width * 100}%;height:${m.h / v.height * 100}%`; }; p.append(node, i); b.append(p); draw(); placing = m; let g = null;
-  p.onpointerdown = e => { e.stopPropagation(); p.setPointerCapture(e.pointerId); g = [e.clientX, e.clientY, { ...m }, e.target === i]; }; p.onpointermove = e => { if (!g) return; const k = b.clientWidth / v.width, dx = (e.clientX - g[0]) / k, dy = (e.clientY - g[1]) / k; if (g[3]) m.w = g[2].w + Math.max(dx, dy * w / h); else { m.x = g[2].x + dx; m.y = g[2].y + dy; } draw(); }; p.onpointerup = p.onpointercancel = e => { e.stopPropagation(); g = null; };
-  const o = $('opt'); o.replaceChildren(el('p', '', 'Geser ke tempatnya, tarik titik biru untuk ukuran'), act(el('button', '', 'Batal'), () => setTool(null)), act(el('button', 'main', 'Tempel'), () => { const [x, y] = v.convertToPdfPoint(m.x, m.y + m.h); setTool(null); addAnn(b.i, { ...done, x, y, w: m.w, h: m.h, ang: rotation(b.P) }); }));
+function frame(b, v, m, node, resize, moved) { // kotak putus-putus: digeser dengan jari, titik biru mengubah ukuran. m dalam titik halaman
+  $('put')?.remove(); const p = el('div'), w = m.w, h = m.h; p.id = 'put'; if (node) p.append(node); const knob = el('i'); if (resize) p.append(knob);
+  const draw = () => { if (resize) { m.w = Math.max(24, Math.min(v.width, m.w)); m.h = m.w * h / w; } m.x = Math.max(0, Math.min(Math.max(0, v.width - m.w), m.x)); m.y = Math.max(0, Math.min(Math.max(0, v.height - m.h), m.y)); p.style.cssText = `left:${m.x / v.width * 100}%;top:${m.y / v.height * 100}%;width:${m.w / v.width * 100}%;height:${m.h / v.height * 100}%`; }; b.append(p); draw(); let g = null;
+  p.onpointerdown = e => { e.stopPropagation(); p.setPointerCapture(e.pointerId); g = [e.clientX, e.clientY, { ...m }, e.target === knob]; }; p.onpointermove = e => { if (!g) return; const k = b.clientWidth / v.width, dx = (e.clientX - g[0]) / k, dy = (e.clientY - g[1]) / k; if (g[3]) m.w = g[2].w + Math.max(dx, dy * w / h); else { m.x = g[2].x + dx; m.y = g[2].y + dy; } draw(); moved?.(m); }; p.onpointerup = p.onpointercancel = e => { e.stopPropagation(); g = null; }; return draw;
 }
+const centre = (b, v, h) => Math.max(8, Math.min(v.height - h - 8, (pagesEl.scrollTop + pagesEl.clientHeight * .5 - b.offsetTop) / (b.clientWidth / v.width) - h / 2));
+function place(node, w, h, done, after = null) { // w dan h dalam titik PDF
+  setTool('put'); const b = pagesEl.children[cur.page - 1], v = viewport(b.P, 1), m = { x: (v.width - w) / 2, y: centre(b, v, h), w, h }; placing = m; frame(b, v, m, node, true);
+  $('opt').replaceChildren(el('p', '', 'Geser ke tempatnya, tarik titik biru untuk ukuran'), act(el('button', '', 'Batal'), () => setTool(after)), act(el('button', 'main', 'Tempel'), () => { const [x, y] = v.convertToPdfPoint(m.x, m.y + m.h); setTool(after); addAnn(b.i, { ...done, x, y, w: m.w, h: m.h, ang: rotation(b.P) }); }));
+}
+
+// ---------- Edit isi: teks dan gambar yang sudah ada ----------
+let E = null; // { b, P (halaman semula), a, old, kind }
+const INKS = ['#14284a', '#d3261c', '#1557a8', '#1b7237'];
+function editBar(o) { const t = el('button', 'line'), g = el('button', 'line'); t.append(icon('addt'), 'Teks'); g.append(icon('img'), 'Gambar'); o.append(act(t, addText), act(g, () => $('fPut').click()), el('span', 'sp'), act(el('button', 'main', 'Selesai'), () => setTool(null))); for (const b of pagesEl.children) if (b.near) over(b); toast('Ketuk teks atau gambar yang mau diubah.'); }
+async function outline(b, g, v) { // garis tipis: bagian yang bisa diketuk
+  const P = b.P, list = [...fresh(P, await runsOf(P)).map(r => r.cover), ...await picsOf(P), ...P.ann.filter(a => (a.t === 'text' && a.text) || a.img)]; if (P !== b.P || tool !== 'edit' || E) return; g.save(); g.strokeStyle = '#1557a8'; g.globalAlpha = .5; g.lineWidth = v.scale * .6; for (const a of list) { g.beginPath(); sigBox(a).forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...v.convertToViewportPoint(...p))); g.closePath(); g.stroke(); } g.restore();
+}
+async function tapEdit(b, [x, y]) {
+  const P = b.P, old = P.ann.findLast(a => ((a.t === 'text' && a.text) || a.img) && inBox(a, x, y)); if (old) return old.t === 'text' ? editText(b, old, old) : editPic(b, old, old);
+  const r = fresh(P, await runsOf(P)).findLast(r => inBox(r.cover, x, y)); const im = r ? null : (await picsOf(P)).findLast(a => inBox(a, x, y)); if (b.P !== P || tool !== 'edit' || E) return;
+  if (r) { const c = b.querySelector('.pg'); if (c) editText(b, objectOf(P, r, c, viewport(P, c.width / viewport(P, 1).width))); } else if (im) { try { const t = await takeOut(P, im); if (b.P === P && tool === 'edit' && !E) editPic(b, t.a, null, t.page); } catch (x) { console.warn(x); toast('Gambar ini tidak bisa diubah.'); } }
+  else if (!(await runsOf(P)).length) toast('Halaman ini berupa gambar hasil scan, jadi teksnya belum bisa diubah.');
+}
+const spot = (v, a) => { const [x, y] = v.convertToViewportPoint(...sigBox(a)[3]); return { x, y, w: a.w, h: a.h }; };
+function begin(b, a, old, kind, page) { $('toast').hidden = true; E = { b, P: b.P, a, old, kind, page: page || b.P }; b.P = { ...E.page, ann: E.page.ann.filter(x => x !== old), rev: uid() }; b.key = null; paint(b); $('opt').hidden = true; for (const o of pagesEl.children) if (o.near && o !== b) over(o); }
+function closeEdit() { const { b, P } = E; E = null; $('edt').hidden = true; $('put')?.remove(); if (b.isConnected && b.P !== cur?.pages[b.i]) { b.P = cur?.pages[b.i] || P; b.key = null; paint(b); } }
+function finish(a) { const { b, old, page } = E, i = b.i, ann = page.ann.filter(x => x !== old); closeEdit(); patch(i, { cut: page.cut, view: page.view, ann: a ? [...ann, a] : ann }); setTool('edit'); $('toast').hidden = true; }
+function editText(b, a, old = null, isNew) {
+  begin(b, a, old, 'text'); const v = viewport(b.P, 1), t = $('eT'), was = JSON.stringify(a); t.value = a.text; let m = spot(v, a), redraw = null; const flat = ((rotation(b.P) - a.ang) % 360 + 360) % 360 < 1;
+  const up = () => { const n = keepTop(E.a, sized({ ...E.a, text: t.value || ' ' })); E.a = { ...n, text: t.value }; if (flat) { Object.assign(m, spot(v, n)); m.w = Math.max(16, m.w); redraw ??= frame(b, v, m, null, false, q => { const [x, y] = v.convertToPdfPoint(q.x, q.y + E.a.h); E.a = { ...E.a, x, y }; over(b, E.a); }); redraw(); } over(b, E.a); $('eS').textContent = Math.round(E.a.size * 10) / 10 + ''; $('eB').setAttribute('aria-pressed', E.a.b); for (const s of document.querySelectorAll('#eC .sw')) s.setAttribute('aria-pressed', s.c === E.a.c); };
+  E.up = up; t.oninput = up; const set = o => { E.a = keepTop(E.a, sized({ ...E.a, ...o, text: t.value || ' ' })); up(); }; $('eM').onclick = () => set({ size: Math.max(4, Math.round(E.a.size) - 1) }); $('eP').onclick = () => set({ size: Math.min(200, Math.round(E.a.size) + 1) }); $('eB').onclick = () => set({ b: !E.a.b }); $('eC').replaceChildren(...[...new Set([a.c, ...INKS])].slice(0, 4).map((c, i) => { const s = el('button', 'sw'); s.c = c; s.style.setProperty('--c', c); s.setAttribute('aria-label', i ? 'Warna ' + i : 'Warna semula'); return act(s, () => set({ c })); }));
+  $('eD').hidden = !!isNew; $('eD').onclick = () => a.cover ? finish({ ...E.a, text: '', w: 4 }) : finish(null); $('eX').onclick = () => { closeEdit(); setTool('edit'); }; $('eOk').onclick = () => { const text = plain(t.value), swapped = text !== t.value.replace(/\s+$/, ''); if (isNew && !text) { closeEdit(); return setTool('edit'); } const n = text || !a.cover ? keepTop(E.a, sized({ ...E.a, text })) : { ...E.a, text: '', w: 4 }; if (JSON.stringify(n) === was) { closeEdit(); return setTool('edit'); } finish(text || a.cover ? n : null); if (swapped) toast('Huruf yang belum didukung diganti tanda tanya.'); };
+  $('edt').hidden = false; up(); requestAnimationFrame(() => { if (!E) return; const k = b.clientWidth / v.width; if (k * a.size < 15) setZoom(Math.min(3, zoom * 16 / (k * a.size)), 0, 0); const z = b.clientWidth / v.width; pagesEl.scrollTop = b.offsetTop + m.y * z - 70; pagesEl.scrollLeft = m.x * z - 24; over(b, E.a); }); t.focus({ preventScroll: true }); if (isNew) return; t.setSelectionRange(t.value.length, t.value.length);
+}
+function addText() { const b = pagesEl.children[cur.page - 1], v = viewport(b.P, 1), [x, y] = v.convertToPdfPoint(v.width * .15, centre(b, v, 20) + 17); editText(b, newText(x, y, rotation(b.P)), null, true); }
+async function editPic(b, a, old, page) {
+  begin(b, a, old, 'pic', page); const v = viewport(b.P, 1), m = spot(v, a), flat = ((rotation(b.P) - a.ang) % 360 + 360) % 360 < 1, n = Object.assign(new Image(), { src: a.img, alt: '' }); if (flat) frame(b, v, m, n, true); else over(b, a);
+  const o = $('opt'); o.hidden = false; const d = ib('trash', 'Hapus gambar', () => finish(null)); o.replaceChildren(d, el('p', '', flat ? 'Geser, atau tarik titik biru' : 'Gambar miring hanya bisa dihapus'), act(el('button', '', 'Batal'), () => { closeEdit(); setTool('edit'); }), act(el('button', 'main', 'Simpan'), () => { if (!flat) { closeEdit(); return setTool('edit'); } const [x, y] = v.convertToPdfPoint(m.x, m.y + m.h); finish({ ...a, x, y, w: m.w, h: m.h }); }));
+}
+$('fPut').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const p = await photo(f), img = p.pic.toDataURL('image/jpeg', .88), k = Math.min(260 / p.w, 260 / p.h); place(Object.assign(new Image(), { src: img, alt: '' }), p.w * k, p.h * k, { t: 'img', img }, 'edit'); } catch { toast('Gambar itu tidak bisa dibuka.'); } };
 function askStamp() {
   const d = el('div', 'sts'), today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); for (const [s, c] of [['LUNAS', '#c0261c'], ['DISETUJUI', '#1b7237'], ['DITOLAK', '#c0261c'], ['SALINAN', '#1557a8'], ['RAHASIA', '#c0261c'], ['DITERIMA', '#1b7237']]) { const b = el('button', '', s); b.style.setProperty('--c', c); d.append(act(b, () => { shut(); const z = stampSize(s, today, 54), a = { t: 'stamp', label: s, sub: today, c }, k = 4, cv = el('canvas'); cv.width = z.w * k; cv.height = z.h * k; drawMark(cv.getContext('2d'), { ...a, x: 0, y: 0, ...z, ang: 0 }, { scale: k, rotation: 0, convertToViewportPoint: (x, y) => [x * k, (z.h - y) * k] }); place(cv, z.w, z.h, a); })); }
   sheet('Pilih stempel', 'Tanggal hari ini ikut tertulis.', [d]);
