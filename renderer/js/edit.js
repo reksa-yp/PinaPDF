@@ -14,12 +14,12 @@ const sized = a => ({ ...a, w: Math.max(4, ...a.text.split('\n').map(l => textWi
 const keepTop = (a, n) => { const o = sigBox(a)[3], q = sigBox(n)[3]; return { ...n, x: n.x + o[0] - q[0], y: n.y + o[1] - q[1] }; }; // ukuran berubah, pojok kiri atas tetap
 const find = id => { const d = S.cur; if (!d || !id) return null; for (let i = 0; i < d.pages.length; i++) { const k = d.pages[i].ann.findIndex(a => a.id === id); if (k >= 0) return { d, i, k, P: d.pages[i], a: d.pages[i].ann[k] }; } return null; };
 const change = (f, a) => setPage(f.d, f.i, { ann: f.P.ann.with(f.k, a) }), pageEl = i => box.children[i];
-function hit(P, x, y) { return P.ann.findLastIndex(a => { if (!isBox(a)) return touches(a, x, y, 3); if (a.t === 'text' && !a.text) return false; const [u, v] = local(a, x, y); return u >= -2 && u <= a.w + 2 && v >= -2 && v <= a.h + 2; }); }
+function hit(P, x, y) { return P.ann.findLastIndex(a => { if (a.tag === 'wm') return false; if (!isBox(a)) return touches(a, x, y, 3); if (a.t === 'text' && !a.text) return false; const [u, v] = local(a, x, y); return u >= -2 && u <= a.w + 2 && v >= -2 && v <= a.h + 2; }); }
 function pick(id) { if (pic) { const i = S.cur?.pages.findIndex(P => P.id === pic.pid); pic = null; if (i >= 0 && pageEl(i)) paint(pageEl(i)); strip(); } if (sel === id) return; const old = find(sel); sel = id; const now = find(id); for (const f of [old, now]) if (f) paint(pageEl(f.i)); if (now?.a.t === 'text') for (const k of ['font', 'size', 'c', 'b', 'i']) style[k] = now.a[k]; strip(); }
 
 // ---------- Teks yang sudah ada di halaman ----------
 const runs = new WeakMap();
-async function runsOf(P) {
+export async function runsOf(P) {
   const key = P.ocr || proxy(P); if (runs.has(key)) return runs.get(key); let items;
   if (P.ocr) items = P.ocr.map(w => ({ s: w.s, x: w.x, y: w.y, w: w.w, size: w.h * .95, ang: w.ang, word: w }));
   else { const t = await proxy(P).getTextContent(); items = t.items.filter(i => i.str?.trim()).map(i => { const m = i.transform; return { s: i.str, x: m[4], y: m[5], w: i.width, size: Math.hypot(m[2], m[3]), ang: Math.round(Math.atan2(m[1], m[0]) * 1800 / Math.PI) / 10, f: i.fontName, fam: t.styles[i.fontName]?.fontFamily || '' }; }); }
@@ -39,7 +39,7 @@ function colors(pg, b) { // warna latar dan huruf diambil dari gambar halaman
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!x || !y || x === w - 1 || y === h - 1) add(ring, at((y * w + x) * 4).join()); const bg = top(ring).split(',').map(Number), far = i => Math.abs(p[i] - bg[0]) + Math.abs(p[i + 1] - bg[1]) + Math.abs(p[i + 2] - bg[2]); let max = 0;
   for (let i = 0; i < p.length; i += 4) max = Math.max(max, far(i)); for (let i = 0; i < p.length; i += 4) if (far(i) > max * .8) add(ink, at(i).join()); return [hex(...bg), max > 40 ? hex(...top(ink).split(',').map(Number)) : '#000000'];
 }
-function fontOf(P, r) {
+export function fontOf(P, r) {
   let n = ''; try { if (r.f) { const o = proxy(P).commonObjs.get(r.f); n = `${o.name || ''} ${o.bold || o.black ? 'bold' : ''} ${o.italic ? 'italic' : ''}`; } } catch { /* belum dimuat */ }
   return { font: /cour|mono|consol/i.test(n + r.fam) ? 'mono' : /times|georgia|garamond|cambria|roman|minion|(^|[^s])serif/i.test(n + ' ' + r.fam.replace('sans-serif', '')) ? 'serif' : 'sans', b: /bold|black|heavy|semibold/i.test(n), i: /italic|oblique/i.test(n) };
 }

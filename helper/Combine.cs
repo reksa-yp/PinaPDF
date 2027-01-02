@@ -21,6 +21,14 @@ static class Combine
     // PinaPDF-Combine.exe --compress file -> Kompres PDF
     static int Main(string[] args)
     {
+        if (args.Length > 0) switch (args[0])
+        {
+            case "--office": return args.Length > 2 ? Office.ToPdf(args[1], args[2]) : 1;
+            case "--watch": return args.Length > 1 ? Printer.Watch(args[1]) : 1;
+            case "--printer-on": return args.Length > 1 ? Printer.On(args[1]) : 1;
+            case "--printer-off": return Printer.Off();
+            case "--printer-admin": return args.Length > 2 ? Printer.Admin(args[1], args[2]) : 1;
+        }
         if (args.Length > 0 && args[0] == "--compress")
         {
             mode = "--compress ";

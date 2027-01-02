@@ -59,6 +59,30 @@ $items = $folder.Items(); $items.Filter(0x40, '*.pdf'); $items.InvokeVerbEx('Pin
 Wait-Title 'Compress 2 files - PinaPDF'
 Stop-App
 
+# Printer PinaPDF: pasang, cetak dari program lain, hasilnya terbuka di aplikasi, lalu copot
+$helper = "$app\PinaPDF-Combine.exe"
+$p = Start-Process $helper -ArgumentList '--printer-on', "`"$app\PinaPDF.exe`"" -Wait:$false -PassThru
+if (-not $p.WaitForExit(120000)) { Fail 'memasang printer terlalu lama' }
+if ($p.ExitCode) { Fail "printer gagal dipasang, kode $($p.ExitCode)" }
+$pr = Get-Printer -Name PinaPDF
+Write-Host "Printer: $($pr.DriverName) di $($pr.PortName)"
+foreach ($n in 1, 2) {
+  "Uji cetak ke $n" | Out-Printer -Name PinaPDF
+  $ok = $false
+  for ($i = 0; $i -lt 80 -and -not $ok; $i++) { Start-Sleep -Milliseconds 500; $t = @(Get-Process PinaPDF -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | ForEach-Object MainWindowTitle); $ok = [bool]($t -like '*PinaPDF 20*.pdf - PinaPDF') }
+  if (-not $ok) { Get-PrintJob -PrinterName PinaPDF | Format-List | Out-String | Write-Host; Get-ChildItem "$env:LOCALAPPDATA\PinaPDF" -Recurse | Out-String | Write-Host; Fail "hasil cetak $n tidak terbuka: $($t -join ' | ')" }
+  Write-Host "OK: hasil cetak $n terbuka '$t'"
+  Stop-App
+}
+$p = Start-Process $helper -ArgumentList '--printer-off' -PassThru
+if (-not $p.WaitForExit(120000) -or $p.ExitCode) { Fail 'printer gagal dicopot' }
+if (Get-Printer -Name PinaPDF -ErrorAction SilentlyContinue) { Fail 'printer masih ada' }
+if (Get-Process PinaPDF-Printer -ErrorAction SilentlyContinue) { Fail 'penjaga printer masih berjalan' }
+Write-Host 'OK: printer dicopot'
+# Dipasang lagi, supaya uninstall di akhir ikut membersihkannya
+Start-Process $helper -ArgumentList '--printer-on', "`"$app\PinaPDF.exe`"" -PassThru | ForEach-Object { $_.WaitForExit(120000) | Out-Null }
+if (-not (Get-Printer -Name PinaPDF -ErrorAction SilentlyContinue)) { Fail 'printer tidak terpasang lagi' }
+
 # Bahasa Indonesia yang pernah dipilih tetap dipakai setelah pasang ulang
 Set-ItemProperty 'HKCU:\Software\PinaPDF' Language id
 Start-Process $setup -ArgumentList '/S' -Wait
@@ -79,3 +103,6 @@ Start-Process $un[0].FullName -ArgumentList '/S' -Wait
 for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath $key); $i++) { Start-Sleep -Milliseconds 500 }
 if ((Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $key.Replace('Combine', 'Compress'))) { Fail 'menu klik kanan tertinggal setelah uninstall' }
 Write-Host 'OK: menu ikut terhapus saat uninstall'
+for ($i = 0; $i -lt 40 -and (Get-Printer -Name PinaPDF -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+if (Get-Printer -Name PinaPDF -ErrorAction SilentlyContinue) { Fail 'printer tertinggal setelah uninstall' }
+Write-Host 'OK: printer ikut terhapus saat uninstall'

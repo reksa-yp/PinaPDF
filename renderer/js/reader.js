@@ -25,8 +25,13 @@ export async function openBytes(name, bytes, path, { unsaved, page } = {}) {
   if (path) { d.mark = pref.get('mark:' + path, 0); window.pinapdf.remember(path); }
   d.page = Math.min(pages.length, page || d.mark || 1); S.docs.push(d); show(d); return d;
 }
+export async function openAny(name, bytes, path) { // Word, Excel, dan PowerPoint diubah dulu menjadi PDF baru
+  const { isOffice, officeToPdf, pdfName, simpleNote } = await import('./office.js'); if (!isOffice(name)) return openBytes(name, bytes, path); const pdf = await officeToPdf(name, bytes); if (!pdf) return null;
+  const d = await openBytes(pdfName(name), pdf, null, { unsaved: true }); if (d) { d.near = path; toast([tr`${name} sudah menjadi PDF. Simpan untuk menyimpannya.`, simpleNote()].filter(Boolean).join(' '), tr`Simpan`, () => save(d)); } return d;
+}
 export async function openFiles(files, join) {
   for (const f of files) {
+    if (/\.(docx?|rtf|odt|xlsx?|ods|pptx?|odp)$/i.test(f.name)) { await openAny(f.name, new Uint8Array(await f.arrayBuffer()), await window.pinapdf.grant(f)); continue; }
     if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { toast(tr`${f.name} bukan PDF. Pakai Gabung file untuk mengubahnya jadi PDF.`, tr`Gabung file`, () => join([f])); continue; }
     await openBytes(f.name, new Uint8Array(await f.arrayBuffer()), await window.pinapdf.grant(f));
   }
@@ -42,7 +47,7 @@ export function show(d) {
 async function empty() { // halaman awal
   const e = el('div', 'start'), art = el('div', 'art'), im = el('img'), w = el('div', 'do'), acts = el('div', 'big'), rec = el('div', 'recent'), ul = el('ul'); im.src = 'img/pina.png'; im.alt = ''; art.append(im);
   const act = (ic, title, sub, id, main) => { const b = btn(null, () => $(id).click(), main ? 'act main' : 'act'), t = el('span'); t.append(el('b', '', title), sub); b.append(icon(ic), t); acts.append(b); };
-  act('open', tr`Buka PDF`, tr`Baca, edit, dan atur halaman`, 'bOpen', true); act('join', tr`Gabung file`, tr`Satukan PDF, gambar, dan teks`, 'mJoin'); act('press', tr`Kompres PDF`, tr`Perkecil ukuran file tanpa mengubah teks`, 'mComp');
+  act('open', tr`Buka PDF`, tr`Baca, edit, dan atur halaman`, 'bOpen', true); act('join', tr`Gabung file`, tr`Satukan PDF, gambar, dan teks`, 'mJoin'); act('press', tr`Kompres PDF`, tr`Perkecil ukuran file tanpa mengubah teks`, 'mComp'); act('office', tr`Word atau Excel ke PDF`, tr`Ubah dokumen Office menjadi PDF`, 'bOffice');
   rec.append(el('h3', '', tr`Terakhir dibuka`), ul); w.append(el('h2', '', tr`Mau mengerjakan apa?`), el('p', '', tr`Seret file ke mana saja di jendela ini, atau pilih di bawah.`), acts, rec); e.append(art, w); box.replaceChildren(e);
   const list = await window.pinapdf.recent(); if (!e.isConnected) return; if (!list.length) return ul.append(el('li', 'none', tr`File yang Anda buka akan muncul di sini.`));
   for (const f of list) { const li = el('li'), b = btn(null, () => reopen(f.path), 'rf'); b.append(el('b', '', f.name), el('small', '', f.dir)); b.title = f.path; li.append(b); ul.append(li); }
@@ -55,13 +60,14 @@ export async function reopen(path, page) {
 function chrome() { // tab, judul, tombol urungkan
   const d = S.cur; document.title = title(); reportDirty(); $('tabs').hidden = !S.docs.length;
   $('tabs').replaceChildren(...S.docs.map(x => {
-    const t = el('div', 'tab' + (x === d ? ' on' : '')), n = btn((dirty(x) ? '* ' : '') + x.name, () => { if (x !== S.cur) show(x); }, 'n'); n.title = (x.path || x.name) + (dirty(x) ? tr`\nAda perubahan yang belum disimpan` : '');
+    const t = el('div', 'tab' + (x === d ? ' on' : '')), n = btn((dirty(x) ? '* ' : '') + x.name, async () => { if (x === S.cur) return; await settle.f?.(); show(x); }, 'n'); n.title = (x.path || x.name) + (dirty(x) ? tr`\nAda perubahan yang belum disimpan` : '');
     t.append(n, iconBtn('x', tr`Tutup ${x.name}`, () => closeDoc(x))); return t;
   }));
   $('bUndo').disabled = !d?.undo.length; $('bRedo').disabled = !d?.redo.length; $('bMark').setAttribute('aria-pressed', !!d?.mark && d.mark === d.page);
 }
+export const settle = { f: null }; // isian formulir yang belum dipasang
 export async function closeDoc(d) {
-  if (!d) return true; on.flush.forEach(f => f());
+  if (!d) return true; await settle.f?.(); on.flush.forEach(f => f());
   if (dirty(d)) {
     const a = await modal(tr`Simpan perubahan?`, tr`${d.name} punya perubahan yang belum disimpan.`, [[tr`Batal`, null], [tr`Jangan simpan`, 'no'], [tr`Simpan`, 'yes', 'main']]);
     if (!a || (a === 'yes' && !await save(d))) return false;
@@ -90,13 +96,13 @@ function travel(from, to) { const d = S.cur; if (!d?.[from].length) return; cons
 export const undo = () => travel('undo', 'redo'), redo = () => travel('redo', 'undo');
 export async function bytesOf(d) { return d.pages[0].src.locked && !dirty(d) ? d.pages[0].src.bytes : build(d.pages); }
 export async function save(d = S.cur, as) {
-  if (!d) return false; on.flush.forEach(f => f()); if (!as && d.path && !dirty(d)) { toast(tr`Tidak ada perubahan baru.`); return true; }
+  if (!d) return false; await settle.f?.(); on.flush.forEach(f => f()); if (!as && d.path && !dirty(d)) { toast(tr`Tidak ada perubahan baru.`); return true; }
   if (isLocked(d)) { editable(d); return false; }
   const pages = d.pages;
   try {
     const bytes = await build(pages);
     if (!as && d.path) await window.pinapdf.saveTo(d.path, bytes);
-    else { const r = await window.pinapdf.saveAs(d.name, bytes, d.path); if (!r) return false; d.path = r.path; d.name = r.name; d.mark = pref.get('mark:' + r.path, 0); $('fname').textContent = S.cur?.name || ''; }
+    else { const r = await window.pinapdf.saveAs(d.name, bytes, d.path || d.near); if (!r) return false; d.path = r.path; d.name = r.name; d.mark = pref.get('mark:' + r.path, 0); $('fname').textContent = S.cur?.name || ''; }
     d.saved = pages; chrome(); toast(tr`${d.name} tersimpan.${report.left ? tr` Sebagian teks lama hanya tertutup, jadi masih bisa dicari.` : ''}`, tr`Buka folder`, () => window.pinapdf.reveal()); return true;
   } catch (x) { console.warn(x); toast(tr`Gagal menyimpan. Cek apakah file itu sedang dibuka di aplikasi lain.`); return false; }
 }

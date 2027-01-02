@@ -1,11 +1,11 @@
 import { tr, $, el, toast, modal } from './js/ui.js';
-import { S, on, replaceDoc, openFiles, openBytes, show, closeDoc, save, undo, redo, openFind, zoomBy, setZoom, layout, title, dirty } from './js/reader.js';
+import { S, on, replaceDoc, openFiles, openAny, openBytes, show, closeDoc, save, undo, redo, openFind, zoomBy, setZoom, layout, title, dirty } from './js/reader.js';
 import { insertFiles, dropIndex, dropLine } from './js/thumbs.js';
 import { copySnap, setTool } from './js/tools.js';
-import './js/edit.js'; import './js/notes.js'; import './js/ocr.js'; import * as C from './js/compress.js';
+import './js/edit.js'; import './js/notes.js'; import './js/ocr.js'; import './js/secure.js'; import './js/stamps.js'; import './js/form.js'; import './js/export.js'; import * as C from './js/compress.js';
 import { help as openHelp } from './js/help.js';
 import { checkUpdate, languageMenu, onInstall, support, setFeedback } from './js/welcome.js'; import { print } from './js/print.js';
-import * as J from './js/join.js';
+import * as J from './js/join.js'; import './js/printer.js';
 
 const VIEWS = { read: 'vRead', join: 'vJoin', comp: 'vComp' }; let view = 'read';
 // Kelompok alat di bilah atas
@@ -18,6 +18,7 @@ const adder = () => view === 'comp' ? C : J; // daftar yang sedang tampil
 J.hooks.open = r => { mode('read'); openBytes(r.name, r.bytes, null, { unsaved: true }); };
 const join = f => { mode('join'); J.addFiles(f); }, read = f => { mode('read'); openFiles(f, join); };
 $('mJoin').onclick = () => mode('join'); $('bOpen').onclick = () => $('fRead').click(); $('fRead').onchange = e => { const f = [...e.target.files]; e.target.value = ''; read(f); };
+$('bOffice').onclick = () => $('fOffice').click(); $('fOffice').onchange = e => { const f = [...e.target.files]; e.target.value = ''; read(f); };
 $('bSide').onclick = () => { $('side').hidden = !$('side').hidden; };
 const help = tab => openHelp(typeof tab === 'string' ? tab : 'keys', { support, checkUpdate }); setFeedback(() => help('say'));
 $('bHelp').onclick = help;
@@ -49,8 +50,8 @@ $('bToJoin').onclick = async () => { const d = S.cur, { bytesOf } = await import
 if (innerWidth <= 720) $('side').hidden = true; marks(); show(null); J.drawList(); J.hooks.title();
 let queue = Promise.resolve(); window.pinapdf.onFiles(r => { queue = queue.then(() => fromExplorer(r)); });
 async function fromExplorer({ mode: m, files }) {
-  const name = f => f.split(/[\\/]/).pop(); mode(m); if (m !== 'read') files.sort((a, b) => name(a).localeCompare(name(b), 'id', { numeric: true })); // Windows tidak menjamin urutan pilihan
-  for (const f of files) { let b; try { b = new Uint8Array(await window.pinapdf.read(f)); } catch { toast(tr`${name(f)} tidak bisa dibaca.`); continue; } await (m === 'read' ? openBytes(name(f), b, f) : adder().addBytes(name(f), b, f)); }
+  const name = f => f.split(/[\\/]/).pop(), fresh = m === 'print'; if (fresh) m = 'read'; mode(m); if (m !== 'read') files.sort((a, b) => name(a).localeCompare(name(b), 'id', { numeric: true })); // Windows tidak menjamin urutan pilihan
+  for (const f of files) { let b; try { b = new Uint8Array(await window.pinapdf.read(f)); } catch { toast(tr`${name(f)} tidak bisa dibaca.`); continue; } if (fresh) { await openBytes(name(f), b, null, { unsaved: true }); window.pinapdf.printed(f); continue; } await (m === 'read' ? openAny(name(f), b, f) : adder().addBytes(name(f), b, f)); }
 }
 const closeAll = async () => { for (const d of S.docs.filter(dirty)) { mode('read'); show(d); if (!await closeDoc(d)) return false; } return true; };
 window.pinapdf.onCloseRequest(async () => { if (await closeAll()) window.pinapdf.closeNow(); }); onInstall(closeAll); languageMenu(() => !S.docs.length && !J.items.length && !C.items.length);

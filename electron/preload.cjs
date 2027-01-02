@@ -34,6 +34,11 @@ contextBridge.exposeInMainWorld('pinapdf', {
   load: name => ipc.invoke('load', name),
   store: (name, text) => ipc.invoke('store', name, text),
   copyImage: png => ipc.invoke('copyImage', png),
+  toPdf: (name, bytes) => ipc.invoke('toPdf', name, bytes),
+  htmlToPdf: html => ipc.invoke('htmlToPdf', html),
+  printed: file => ipc.send('printed', file),
+  printer: () => ipc.invoke('printer'),
+  printerSet: on => ipc.invoke('printerSet', on),
   printers: () => ipc.invoke('printers'),
   print: options => ipc.invoke('print', options)
 });

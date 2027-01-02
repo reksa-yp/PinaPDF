@@ -15,10 +15,10 @@ export function loadPdf(bytes, onPassword) {
   return task.promise;
 }
 export async function openSource(bytes, onPassword) {
-  const pdf = await loadPdf(bytes, onPassword), proxies = [];
+  let password = null; const pdf = await loadPdf(bytes, onPassword && (async w => password = await onPassword(w))), proxies = [];
   for (let i = 1; i <= pdf.numPages; i++) proxies.push(await pdf.getPage(i));
   const perms = await pdf.getPermissions(); // null = tidak dienkripsi
-  return { pdf, bytes, proxies, locked: perms !== null, canPrint: perms === null || perms.includes(4), images: {} };
+  return { pdf, bytes, proxies, password, locked: perms !== null, canPrint: perms === null || perms.includes(4), images: {} };
 }
 export const pagesOf = src => src.proxies.map((_, i) => ({ id: uid(), src, i, rot: 0, ann: [], ocr: null }));
 export const proxy = P => P.view || P.src.proxies[P.i]; // view: tampilan halaman setelah gambarnya dikeluarkan
@@ -47,7 +47,7 @@ export function drawAnn(g, ann, v) {
       const put = (b, f) => { const [x, y] = v.convertToViewportPoint(b.x, b.y); g.save(); g.translate(x, y); g.rotate((v.rotation - b.ang) * Math.PI / 180); f(b.w * v.scale, b.h * v.scale); g.restore(); };
       if (a.cover) put(a.cover, (w, h) => { g.fillStyle = a.cover.c; g.fillRect(0, -h, w, h); });
       if (a.t === 'rect') put(a, (w, h) => { if (a.fill) { g.fillStyle = a.fill; g.fillRect(0, -h, w, h); } else { g.strokeStyle = a.c; g.lineWidth = a.sw * v.scale; g.strokeRect(0, -h, w, h); } });
-      else if (a.text) put(a, (w, h) => { const px = a.size * v.scale; g.scale(a.sx || 1, 1); g.font = cssFont(a, px); g.fillStyle = a.c; a.text.split('\n').forEach((l, k) => g.fillText(l, 0, -h + (k * LINE + BASE) * px)); });
+      else if (a.text) put(a, (w, h) => { const px = a.size * v.scale; g.scale(a.sx || 1, 1); g.font = cssFont(a, px); g.fillStyle = a.c; g.globalAlpha = a.o ?? 1; a.text.split('\n').forEach((l, k) => g.fillText(l, 0, -h + (k * LINE + BASE) * px)); });
     } else if (images.has(a.img)) {
       const [x, y] = v.convertToViewportPoint(a.x, a.y); g.translate(x, y); g.rotate((v.rotation - a.ang) * Math.PI / 180); g.drawImage(images.get(a.img), 0, -a.h * v.scale, a.w * v.scale, a.h * v.scale);
     }
@@ -102,7 +102,8 @@ async function stamp(out, page, P, fonts, same) {
     if (a.t === 'rect') ops.push(q(), box(a), ...(a.fill ? [L.setFillingRgbColor(...hex(a.fill)), L.rectangle(0, 0, a.w, a.h), L.fill()] : [L.setStrokingRgbColor(...hex(a.c)), L.setLineWidth(a.sw), L.rectangle(0, 0, a.w, a.h), L.stroke()]), Q());
     else if (a.text) {
       const key = FONTS[a.font].pdf[(a.b ? 1 : 0) + (a.i ? 2 : 0)], f = fonts[key] ??= await out.embedFont(StandardFonts[key]), name = node.newFontDictionary('PinaF', f.ref);
-      ops.push(q(), box(a), L.beginText(), L.setFillingRgbColor(...hex(a.c)), L.setFontAndSize(name, a.size)); a.text.split('\n').forEach((l, k) => { if (l) ops.push(L.setTextMatrix(a.sx || 1, 0, 0, 1, 0, a.h - (k * LINE + BASE) * a.size), L.showText(f.encodeText(l))); }); ops.push(L.endText(), Q());
+      const see = a.o == null ? [] : [L.setGraphicsState(node.newExtGState('PinaWM', ctx.register(ctx.obj({ Type: 'ExtGState', ca: a.o }))))];
+      ops.push(q(), ...see, box(a), L.beginText(), L.setFillingRgbColor(...hex(a.c)), L.setFontAndSize(name, a.size)); a.text.split('\n').forEach((l, k) => { if (l) ops.push(L.setTextMatrix(a.sx || 1, 0, 0, 1, 0, a.h - (k * LINE + BASE) * a.size), L.showText(f.encodeText(l))); }); ops.push(L.endText(), Q());
     }
   }
   if (ops.length) page.pushOperators(...ops);

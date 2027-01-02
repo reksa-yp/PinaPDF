@@ -1,7 +1,7 @@
 name: Buat installer Windows
 on:
   push:
-    branches: [main, windows7]
+    branches: [main, 'v[0-9]*']
     tags: ['v*']
   workflow_dispatch:
 permissions:

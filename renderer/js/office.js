@@ -1,0 +1,46 @@
+// Word, Excel, dan PowerPoint ke PDF. Office atau LibreOffice dipakai bila ada (lihat main.cjs); selain itu docx dan xlsx disusun sendiri di sini.
+import { tr, toast, progress, stem } from './ui.js';
+import { lang } from './i18n.js';
+import { excel } from './to-excel.js';
+export const isOffice = name => /\.(docx?|rtf|odt|xlsx?|ods|pptx?|odp)$/i.test(name), pdfName = name => name.replace(/\.[^.]+$/, '') + '.pdf';
+const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); }); let docxLib;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+async function fromDocx(bytes) {
+  docxLib ??= script('lib/jszip.min.js').then(() => script('lib/docx-preview.min.js')); await docxLib; const body = document.createElement('div'), css = document.createElement('div');
+  await window.docx.renderAsync(bytes, body, css, { inWrapper: false, useBase64URL: true, breakPages: true, ignoreLastRenderedPageBreak: false, renderComments: false, experimental: true }); let rules = ''; const secs = [...body.querySelectorAll('section')];
+  for (const [i, s] of secs.entries()) { const z = s.style, pad = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].map(k => z[k] || '72pt'); rules += `@page p${i}{size:${z.width || '595pt'} ${z.minHeight || '842pt'};margin:${pad.join(' ')}}`; const tall = parseFloat(z.minHeight) - parseFloat(z.paddingTop) - parseFloat(z.paddingBottom) - 2; z.cssText = `page:p${i};${tall > 50 ? `min-height:${tall}pt!important;` : ''}display:flex;flex-direction:column;${i ? 'break-before:page;' : ''}${z.columnCount ? `column-count:${z.columnCount};column-gap:${z.columnGap}` : ''}`; for (const h of s.querySelectorAll(':scope>header,:scope>footer')) h.style.cssText = ''; }
+  for (const x of body.querySelectorAll('script,iframe,object,embed,link,form')) x.remove();
+  return `<!DOCTYPE html><meta charset="utf-8">${css.innerHTML}<style>${rules}html,body{margin:0;background:#fff}section.docx{padding:0!important;margin:0!important;box-shadow:none!important;width:auto!important;color:#000}section.docx>article{margin-bottom:0;flex:1 0 auto}section.docx table{max-width:calc(100% - 1pt);box-sizing:border-box;border-spacing:0}section.docx>footer{margin-top:auto}img{max-width:100%}</style>${body.innerHTML}`;
+}
+const num = (n, d, group) => n.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: group });
+const two = n => String(n).padStart(2, '0'), MONTH = m => new Date(Date.UTC(2020, m, 1)).toLocaleString(lang === 'id' ? 'id-ID' : 'en-US', { month: 'long', timeZone: 'UTC' });
+export function shown(v, fmt = 'General') { // tulisan sel sesuai format angkanya
+  if (v == null) return ''; if (typeof v === 'object' && !(v instanceof Date)) { if (v.richText) return v.richText.map(t => t.text).join(''); if ('text' in v) return shown(v.text); if ('result' in v || 'formula' in v || 'sharedFormula' in v) return shown(v.result, fmt); if (v.error) return v.error; return ''; }
+  if (v instanceof Date) { const f = fmt.replace(/\[[^\]]*\]|"[^"]*"|;.*$/g, ''), Y = v.getUTCFullYear(), M = v.getUTCMonth(), D = v.getUTCDate(), h = v.getUTCHours(), m = v.getUTCMinutes(), t = `${two(h)}:${two(m)}`, date = /mmm/i.test(f) ? `${/d/i.test(f) ? D + ' ' : ''}${/mmmm/i.test(f) ? MONTH(M) : MONTH(M).slice(0, 3)}${/y/i.test(f) ? ' ' + Y : ''}` : `${two(D)}/${two(M + 1)}/${Y}`; return /[dy]/i.test(f) || !/[hs]/i.test(f) ? date + (/h/i.test(f) ? ' ' + t : '') : t; }
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE'; if (typeof v !== 'number') return String(v); if (!fmt || fmt === 'General' || fmt === '@') return Number.isInteger(v) ? String(v) : String(+v.toPrecision(11)).replace('.', lang === 'id' ? ',' : '.');
+  const part = fmt.split(';'), neg = v < 0 && part.length > 1, f = (v === 0 && part[2]) || (neg ? part[1] : part[0]), lit = f.replace(/\[\$([^\]-]*)[^\]]*\]/g, '"$1"').replace(/\[[^\]]*\]/g, '').replace(/_./g, ' ').replace(/\*./g, ''), core = lit.replace(/"[^"]*"|\\./g, '').match(/[#0?][#0?,.]*/)?.[0]; if (!core) return lit.replace(/"/g, '').replace(/\\/g, '').trim();
+  const pct = /%/.test(lit.replace(/"[^"]*"/g, '')), d = (core.split('.')[1] || '').replace(/[^0]/g, '').length, n = num(Math.abs(v) * (pct ? 100 : 1), d, /,/.test(core.split('.')[0])); const s = lit.replace(/("[^"]*"|\\.)|[#0?][#0?,.]*/g, (x, q) => q ? q.replace(/^"|"$|^\\/g, '') : n).trim(); return v < 0 && !neg ? '-' + s : s;
+}
+const color = c => c?.argb ? '#' + c.argb.slice(-6) : c?.theme != null ? { 0: '#ffffff', 1: '#000000', 2: '#e7e6e6', 3: '#44546a', 4: '#4472c4', 5: '#ed7d31', 6: '#a5a5a5', 7: '#ffc000', 8: '#5b9bd5', 9: '#70ad47' }[c.theme] : null;
+async function fromXlsx(bytes) {
+  const X = await excel(), wb = new X.Workbook(); await wb.xlsx.load(bytes); let out = '', rules = '', n = 0;
+  for (const ws of wb.worksheets) {
+    if (ws.state !== 'visible' || !ws.actualRowCount) continue; let C = 0, R = 0; ws.eachRow((r, i) => { R = i; r.eachCell(c => { C = Math.max(C, +c.col); }); }); const cols = []; for (let c = 1; c <= C; c++) { const k = ws.getColumn(c); cols.push(k.hidden ? 0 : Math.round((k.width || 8.9) * 7 + 5) * .75); } const W = cols.reduce((a, b) => a + b, 0) || 1, land = ws.pageSetup?.orientation === 'landscape' || W > 560, A = land ? [842, 595] : [595, 842], zoom = Math.min(1, (A[0] - 56) / W), skip = new Set(), span = new Map();
+    for (const m of ws.model.merges || []) { const [a, b] = m.split(':').map(x => ws.getCell(x)); span.set(a.address, [b.row - a.row + 1, b.col - a.col + 1]); for (let r = a.row; r <= b.row; r++) for (let c = a.col; c <= b.col; c++) if (r !== a.row || c !== a.col) skip.add(r + ',' + c); }
+    let rows = ''; for (let r = 1; r <= R; r++) { const row = ws.getRow(r); if (row.hidden) continue; let tds = '';
+      for (let c = 1; c <= C; c++) { if (!cols[c - 1] || skip.has(r + ',' + c)) continue; const q = row.getCell(c), f = q.font || {}, al = q.alignment || {}, raw = q.value, val = raw && typeof raw === 'object' && 'result' in raw ? raw.result : raw, s = [], sp = span.get(q.address); if (f.bold) s.push('font-weight:700'); if (f.italic) s.push('font-style:italic'); if (f.underline) s.push('text-decoration:underline'); if (f.size) s.push(`font-size:${f.size * zoom}pt`); if (f.name) s.push(`font-family:'${f.name.replace(/[^\w .-]/g, '')}',Calibri,Arial,sans-serif`); const fc = color(f.color), bg = q.fill?.type === 'pattern' && q.fill.pattern === 'solid' && color(q.fill.fgColor); if (fc) s.push('color:' + fc); if (bg) s.push('background:' + bg); s.push('text-align:' + ({ left: 'left', right: 'right', center: 'center', centerContinuous: 'center', justify: 'justify' }[al.horizontal] || (typeof val === 'number' || val instanceof Date ? 'right' : typeof val === 'boolean' ? 'center' : 'left')), 'vertical-align:' + ({ top: 'top', middle: 'middle' }[al.vertical] || 'bottom')); if (al.wrapText) s.push('white-space:pre-wrap');
+        for (const e of ['top', 'right', 'bottom', 'left']) { const b = q.border?.[e]; if (b?.style) s.push(`border-${e}:${/medium/.test(b.style) ? 1.5 : /thick|double/.test(b.style) ? 2.2 : .6}pt ${/dash/i.test(b.style) ? 'dashed' : /dot/.test(b.style) ? 'dotted' : 'solid'} ${color(b.color) || '#000'}`); } tds += `<td${sp ? ` rowspan="${sp[0]}" colspan="${sp[1]}"` : ''} style="${esc(s.join(';'))}">${esc(shown(raw, q.numFmt || 'General'))}</td>`; }
+      rows += `<tr style="height:${(row.height || 15) * zoom}pt">${tds}</tr>`; }
+    rules += `@page s${n}{size:${A[0]}pt ${A[1]}pt;margin:28pt}`; out += `<div style="page:s${n};${n ? 'break-before:page' : ''}"><table style="width:${W * zoom}pt"><colgroup>${cols.filter(Boolean).map(w => `<col style="width:${w * zoom}pt">`).join('')}</colgroup>${rows}</table></div>`; n++;
+  }
+  if (!n) throw new Error('kosong'); return `<!DOCTYPE html><meta charset="utf-8"><style>${rules}body{margin:0;font:11pt Calibri,Carlito,Arial,sans-serif}table{border-collapse:collapse;table-layout:fixed}td{padding:0 3pt;box-sizing:border-box;white-space:nowrap;overflow:visible}tr{break-inside:avoid}</style>${out}`;
+}
+// Mengembalikan byte PDF, atau null dengan penjelasan di toast
+export async function officeToPdf(name, bytes) {
+  const pr = progress(tr`Mengubah ${name} ke PDF…`), x = name.split('.').pop().toLowerCase(); pr.set(.3); try {
+    const r = await window.pinapdf.toPdf(name, bytes); if (pr.cancelled) return null; if (r) return new Uint8Array(r.bytes); pr.set(.6);
+    if (x !== 'docx' && x !== 'xlsx') { toast(tr`File .${x} butuh Microsoft Office atau LibreOffice di komputer ini. File .docx dan .xlsx bisa diubah tanpa keduanya.`); return null; }
+    const pdf = new Uint8Array(await window.pinapdf.htmlToPdf(await (x === 'docx' ? fromDocx : fromXlsx)(bytes))); if (pr.cancelled) return null; officeToPdf.simple = true; return pdf;
+  } catch (e) { console.warn(e); toast(tr`${name} tidak bisa diubah ke PDF. File mungkin rusak atau dikunci.`); return null; } finally { pr.done(); }
+}
+export const simpleNote = () => { const s = officeToPdf.simple; officeToPdf.simple = false; return s ? tr`Tata letaknya disusun tanpa Microsoft Office, jadi bisa sedikit berbeda. Periksa dulu hasilnya.` : ''; };

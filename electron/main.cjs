@@ -10,6 +10,7 @@ let win = null, ready = false, waiting = [], lastSaved = null, dirty = 0, lang =
 
 // PinaPDF.exe a.pdf              -> buka di pembaca
 // PinaPDF.exe --combine a.jpg    -> masukkan ke Gabung file
+// PinaPDF.exe --printed a.pdf    -> hasil cetak dari printer PinaPDF, dibuka sebagai file baru
 // PinaPDF.exe --list daftar.txt  -> sama, daftar path ditulis PinaPDF-Combine.exe (menu klik kanan)
 function request(argv) {
   const args = argv.slice(app.isPackaged ? 1 : 2);
@@ -23,7 +24,7 @@ function request(argv) {
     } catch { return { mode: target, files: [] }; }
   }
   const files = args.filter(a => !a.startsWith('-')).map(a => path.resolve(a)).filter(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
-  return { mode: args.includes('--compress') ? 'comp' : args.includes('--combine') ? 'join' : files.length ? 'read' : '', files };
+  return { mode: args.includes('--printed') ? 'print' : args.includes('--compress') ? 'comp' : args.includes('--combine') ? 'join' : files.length ? 'read' : '', files };
 }
 function deliver(req) {
   if (!req?.mode) return;
@@ -77,7 +78,7 @@ function freeName(dir, name) { // Gabungan.pdf, Gabungan (2).pdf, ...
   return out;
 }
 const say = (id, en) => lang === 'id' ? id : en;
-const KINDS = { pdf: () => 'PDF', png: () => say('Gambar PNG', 'PNG image'), docx: () => say('Dokumen Word', 'Word document'), txt: () => say('Teks', 'Text') };
+const KINDS = { pdf: () => 'PDF', jpg: () => say('Gambar JPG', 'JPG image'), xlsx: () => say('Buku kerja Excel', 'Excel workbook'), png: () => say('Gambar PNG', 'PNG image'), docx: () => say('Dokumen Word', 'Word document'), txt: () => say('Teks', 'Text') };
 async function writeSafe(file, bytes) { // tulis ke file sementara dulu supaya file lama tidak rusak bila gagal di tengah jalan
   const tmp = `${file}.${process.pid}.tmp`;
   try { await fs.promises.writeFile(tmp, bytes); await fs.promises.rename(tmp, file); } catch (e) { await fs.promises.rm(tmp, { force: true }); throw e; }
@@ -150,6 +151,30 @@ ipcMain.on('web', () => shell.openExternal('https://asker.hdt-bersama.web.id/'))
 ipcMain.handle('feedback', async (_e, f) => { // 'ok', 'limit', atau 'error'
   if (!DONATION) return 'error'; try { const r = await legacy.request(`${DONATION}/saran`, { method: 'POST', body: JSON.stringify({ jenis: f.jenis, pesan: f.pesan, kontak: f.kontak, versi: `${app.getVersion()} (${lang})` }), signal: AbortSignal.timeout(12000) }); return r.ok ? 'ok' : r.status === 429 ? 'limit' : 'error'; } catch { return 'error'; }
 });
+
+// Word, Excel, dan PowerPoint ke PDF: Microsoft Office, lalu LibreOffice. Bila keduanya tidak ada, halaman memakai mesin bawaan (office.js).
+const helper = () => path.join(path.dirname(app.getPath('exe')), 'PinaPDF-Combine.exe'), exec = (f, a, o) => new Promise(r => execFile(f, a, { windowsHide: true, ...o }, e => r(e ? (typeof e.code === 'number' ? e.code : -1) : 0)));
+function libre() { const l = process.platform === 'win32' ? ['ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432'].map(k => process.env[k] && path.join(process.env[k], 'LibreOffice', 'program', 'soffice.exe')) : ['/usr/bin/soffice']; return process.env.PINAPDF_OFFICE === 'none' && !app.isPackaged ? null : l.find(f => f && fs.existsSync(f)); }
+const OFFICE = /^(docx?|rtf|odt|xlsx?|ods|pptx?|odp)$/;
+ipcMain.handle('toPdf', async (_e, name, bytes) => { // { bytes, by } atau null
+  const ext = path.extname(String(name)).slice(1).toLowerCase(); if (!OFFICE.test(ext)) return null; const dir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'pinapdf-')), from = path.join(dir, 'dokumen.' + ext), to = path.join(dir, 'dokumen.pdf');
+  try {
+    await fs.promises.writeFile(from, bytes); const got = async by => { try { const b = await fs.promises.readFile(to); return b.length > 100 ? { bytes: b, by } : null; } catch { return null; } };
+    if (onWin() && await exec(helper(), ['--office', from, to], { timeout: 120000 }) === 0) { const r = await got('office'); if (r) return r; }
+    const so = libre(); if (so) { await exec(so, ['--headless', '--norestore', '--nolockcheck', '-env:UserInstallation=' + pathToFileURL(path.join(dir, 'profil')).href, '--convert-to', 'pdf', '--outdir', dir, from], { timeout: 180000 }); return got('libre'); } return null;
+  } catch { return null; } finally { fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => {}); }
+});
+ipcMain.handle('htmlToPdf', async (_e, html) => { // jendela tersembunyi tanpa skrip dan tanpa akses internet
+  const dir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'pinapdf-')), file = path.join(dir, 'cetak.html'), url = pathToFileURL(file).href, ses = session.fromPartition('cetak'); await fs.promises.writeFile(file, String(html)); ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(/^(data|blob):/.test(d.url) || d.url.startsWith(pathToFileURL(app.getPath('temp')).href) && /\/cetak\.html$/.test(d.url)) }));
+  const w = new BrowserWindow({ show: false, webPreferences: { session: ses, javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  try { await w.loadURL(url); return await w.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true }); } finally { w.destroy(); fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {}); }
+});
+
+// Printer virtual "PinaPDF", lihat helper/Printer.cs
+const printed = f => path.dirname(f) === path.join(process.env.LOCALAPPDATA || '', 'PinaPDF', 'printed');
+ipcMain.on('printed', (_e, file) => { if (granted.has(file) && printed(file)) fs.promises.rm(file, { force: true }).catch(() => {}); });
+ipcMain.handle('printer', async () => !onWin() || OLD_WINDOWS ? 'no' : await exec('reg', ['query', REG, '/v', 'Printer']) === 0 ? 'on' : 'off');
+ipcMain.handle('printerSet', async (_e, want) => !onWin() || OLD_WINDOWS ? 1 : exec(helper(), want ? ['--printer-on', app.getPath('exe')] : ['--printer-off'], { timeout: 180000 }));
 
 // Update dari GitHub Releases. Diunduh hanya bila pengguna setuju.
 let updater = null, token = null, offered = null;

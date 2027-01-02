@@ -30,7 +30,7 @@
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "" "$1"
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "Icon" '"$INSTDIR\PinaPDF.exe",0'
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "MultiSelectModel" "Player"
-  WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "AppliesTo" "System.FileExtension:=.pdf OR System.FileExtension:=.jpg OR System.FileExtension:=.jpeg OR System.FileExtension:=.png OR System.FileExtension:=.webp OR System.FileExtension:=.gif OR System.FileExtension:=.bmp OR System.FileExtension:=.txt"
+  WriteRegStr SHELL_CONTEXT "${PINA_VERB}" "AppliesTo" "System.FileExtension:=.pdf OR System.FileExtension:=.jpg OR System.FileExtension:=.jpeg OR System.FileExtension:=.png OR System.FileExtension:=.webp OR System.FileExtension:=.gif OR System.FileExtension:=.bmp OR System.FileExtension:=.txt OR System.FileExtension:=.docx OR System.FileExtension:=.xlsx OR System.FileExtension:=.doc OR System.FileExtension:=.xls OR System.FileExtension:=.pptx OR System.FileExtension:=.ppt"
   WriteRegStr SHELL_CONTEXT "${PINA_VERB}\command" "" '"$INSTDIR\PinaPDF-Combine.exe" "%1"'
   WriteRegStr SHELL_CONTEXT "${PINA_VERB2}" "" "$2"
   WriteRegStr SHELL_CONTEXT "${PINA_VERB2}" "Icon" '"$INSTDIR\PinaPDF.exe",0'
@@ -44,6 +44,13 @@
   DeleteRegKey SHELL_CONTEXT "${PINA_VERB}"
   DeleteRegKey SHELL_CONTEXT "${PINA_VERB2}"
   ${ifNot} ${isUpdated}
+    ReadRegStr $0 HKCU "${PINA_KEY}" "Printer"
+    StrCmp $0 "1" 0 +2
+    ExecWait '"$LOCALAPPDATA\PinaPDF\PinaPDF-Printer.exe" --printer-off'
+    Delete "$LOCALAPPDATA\PinaPDF\PinaPDF-Printer.exe"
+    Delete "$LOCALAPPDATA\PinaPDF\PinaPDF-Printer.exe.config"
+    RMDir /r "$LOCALAPPDATA\PinaPDF\printer"
+    RMDir /r "$LOCALAPPDATA\PinaPDF\printed"
     DeleteRegKey HKCU "${PINA_KEY}"
   ${endif}
   RMDir /r "$LOCALAPPDATA\PinaPDF\queue"

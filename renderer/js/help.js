@@ -16,7 +16,7 @@ function feedback() {
 function about({ support, checkUpdate }, close) {
   const d = el('div', 'about'), im = el('img'), t = el('dl'), web = btn('asker.hdt-bersama.web.id', () => api.web(), 'link'), row = el('div', 'bar2'); im.src = 'img/pina.png'; im.alt = ''; const head = el('div', 'abhead'), h = el('div'); h.append(el('h3', '', 'PinaPDF'), el('p', '', tr`Baca, edit, gabung, dan kompres PDF. Gratis.`)); head.append(im, h);
   const add = (k, v) => { const e = el('dd'); e.append(v); t.append(el('dt', '', k), e); }; add(tr`Versi`, api.version); add(tr`Pembuat`, 'ASKER'); add(tr`Web`, web); add(tr`Hak cipta`, '© 2027 ASKER');
-  row.append(btn(tr`Periksa update`, () => { close(); checkUpdate(); }, 'line'), btn(tr`Dukung pengembang`, () => { close(); support(); }, 'line')); d.append(head, t, el('p', 'small', tr`PinaPDF memakai Electron, PDF.js, pdf-lib, Tesseract, docx, serta font Onest dan Gabarito, sesuai lisensi masing-masing.`), row); return d;
+  row.append(btn(tr`Periksa update`, () => { close(); checkUpdate(); }, 'line'), btn(tr`Dukung pengembang`, () => { close(); support(); }, 'line')); d.append(head, t, el('p', 'small', tr`PinaPDF memakai Electron, PDF.js, pdf-lib, Tesseract, docx, docx-preview, ExcelJS, JSZip, serta font Onest dan Gabarito, sesuai lisensi masing-masing.`), row); return d;
 }
 export function help(tab, actions) {
   const wrap = el('div', 'help'), nav = el('div', 'htabs'), body = el('div', 'hbody'); nav.setAttribute('role', 'tablist'); const close = () => wrap.closest('dialog').close(), T = [['keys', tr`Tombol cepat`, keys], ['say', tr`Kotak saran`, feedback], ['about', tr`Tentang`, () => about(actions, close)]];

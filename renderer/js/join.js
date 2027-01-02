@@ -37,8 +37,9 @@ export async function addBytes(name, bytes, path) {
     } else if (ext === 'txt') {
       const t = await textToPdf(new TextDecoder().decode(bytes)); it.bytes = t.bytes; if (t.lost) it.note = tr`${t.lost} karakter non-Latin diganti "?"`;
       const p = await loadPdf(t.bytes); it.pages = p.numPages; it.pic = await firstPage(p); p.destroy();
-    } else if (/^(docx?|xlsx?|pptx?)$/.test(ext)) it.err = tr`File Office belum bisa digabung di versi ini.`;
-    else it.err = tr`Jenis file ini tidak didukung.`;
+    } else if (/^(docx?|rtf|odt|xlsx?|ods|pptx?|odp)$/.test(ext)) {
+      const { officeToPdf, simpleNote } = await import('./office.js'), b = await officeToPdf(name, bytes); if (!b) it.err = tr`File ini tidak bisa diubah ke PDF.`; else { it.bytes = b; it.note = simpleNote() && tr`Tata letak disusun tanpa Microsoft Office`; const p = await loadPdf(b); it.pages = p.numPages; it.pic = await firstPage(p); p.destroy(); }
+    } else it.err = tr`Jenis file ini tidak didukung.`;
   } catch { it.err = tr`File rusak atau tidak bisa dibaca.`; }
   if (it.err) it.pages = 0; items.push(it); drawList();
 }

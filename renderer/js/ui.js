@@ -47,7 +47,7 @@ export function check(label, on) { const l = el('label', 'chk'), i = el('input')
 export function progress(text) {
   const d = el('dialog'), p = el('progress'), t = el('p', '', text), c = { cancelled: false }; p.max = 1; p.value = 0;
   const b = btn(tr`Batal`, () => { c.cancelled = true; b.disabled = true; }, 'line'), row = el('div', 'acts'); row.append(b); d.append(t, p, row); d.oncancel = e => { e.preventDefault(); c.cancelled = true; }; document.body.append(d); d.showModal();
-  c.set = (v, s) => { p.value = v; if (s) t.textContent = s; }; c.done = () => { d.close(); d.remove(); }; return c;
+  c.set = (v, s) => { p.value = v; if (s) t.textContent = s; }; c.done = () => { if (d.isConnected) { d.close(); d.remove(); } }; return c;
 }
 
 // "1-3, 5" -> [0,1,2,4]; kosong = semua; null bila salah
