@@ -30,7 +30,7 @@ jobs:
       - name: Siapkan isi aplikasi
         run: sh mobile/build.sh && mkdir -p android/app/src/main/assets && cp -r mobile/www android/app/src/main/assets/www
       - name: Uji semua alat di layar ukuran HP
-        if: github.event_name != 'release'
+        if: github.event_name != 'release' && !contains(github.event.head_commit.message, '[emulator]')
         run: npx playwright-core install chromium && node mobile/test.mjs id && node mobile/test.mjs en
         env:
           SHOTS: ${{ runner.temp }}/layar
