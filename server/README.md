@@ -1,6 +1,8 @@
-# Konfirmasi donasi PinaPDF
+# Konfirmasi donasi aplikasi ASKER
 
-Program kecil untuk Cloudflare Workers (paket gratis). Saweria memberi tahu program ini setiap ada donasi, lalu PinaPDF mengecek apakah kode PC-nya sudah berdonasi.
+Program kecil untuk Cloudflare Workers (paket gratis). Saweria memberi tahu program ini setiap ada donasi, lalu aplikasinya mengecek apakah kode perangkatnya sudah berdonasi.
+
+Dipakai bersama oleh PinaPDF (`PINA-`), BELLin (`BELL-`), Lantunin (`LANT-`), Al-Quran (`QURN-`), PinaIT (`PNIT-`), dan PinaWash (`WASH-`). Daftarnya ada di `src/apps.js`.
 
 ## Memasang
 
@@ -8,7 +10,7 @@ Program kecil untuk Cloudflare Workers (paket gratis). Saweria memberi tahu prog
 
 1. Klik tombol di atas, masuk atau daftar di Cloudflare, lalu hubungkan GitHub.
 2. Isi `SAWERIA_STREAM_KEY` dengan stream key dari dashboard Saweria, dan `ADMIN_KEY` dengan kata sandi buatan sendiri (minimal 12 karakter). Jangan simpan keduanya di repository.
-3. Tunggu sampai selesai. Alamatnya berbentuk `https://pinapdf-donasi.NAMA.workers.dev`. Bila dibuka, muncul tulisan "Server donasi PinaPDF aktif."
+3. Tunggu sampai selesai. Alamatnya berbentuk `https://pinapdf-donasi.NAMA.workers.dev`. Bila dibuka, muncul tulisan "Server donasi ASKER aktif."
 4. Di dashboard Saweria, isi webhook dengan `https://pinapdf-donasi.NAMA.workers.dev/saweria`.
 5. Kirim notifikasi uji dari Saweria. Buka alamat tadi ditambah `/admin`, masuk dengan `ADMIN_KEY`, dan pastikan notifikasinya muncul di daftar.
 6. Isi alamat itu di `electron/config.json` (`donationServer`), tanpa garis miring di akhir, lalu buat installer baru.
@@ -21,7 +23,7 @@ Buka `/admin` di alamat server. Di Chrome atau Edge, klik **Pasang aplikasi**. D
 
 ## Donatur lupa menulis kode
 
-Donasinya muncul di `/admin`. Minta kode dari pop up PinaPDF miliknya, lalu isi di halaman itu.
+Donasinya muncul di `/admin`. Minta kode dari pop up di aplikasinya, lalu isi di halaman itu.
 
 ## Kotak saran
 
