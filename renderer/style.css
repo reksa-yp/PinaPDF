@@ -153,5 +153,5 @@ textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--
 .two{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}.prev{background:var(--line);border-radius:12px;padding:12px;min-height:200px}.prev canvas{display:block;width:100%;height:auto;max-height:56vh;object-fit:contain;border-radius:3px}@media(max-width:640px){.two{grid-template-columns:1fr}.prev{max-width:220px}}p.bad{color:var(--bad)!important;font-weight:600}
 #formBar{display:flex;gap:10px;align-items:center;padding:7px 14px;background:var(--pick);color:var(--pickink);flex:none;flex-wrap:wrap}#formBar[hidden]{display:none}#formBar span{flex:1;min-width:200px;font-weight:600}
 .forms{position:absolute;inset:0;pointer-events:none;z-index:4}.forms>*{position:absolute;pointer-events:auto;margin:0;padding:0 3px;min-height:0;min-width:0;border:1.5px solid #1a73e8;border-radius:2px;background:#dceaff;color:#111;font-family:Arial,"Liberation Sans",sans-serif;line-height:1.15;resize:none;box-sizing:border-box}.forms>:focus{outline:2px solid #f5b42d;outline-offset:1px;background:#fff}.forms>[type=checkbox],.forms>[type=radio]{accent-color:#102f5e;cursor:pointer}
-@media(max-width:1320px){.tools #bFind,.tools #bNotes{font-size:0;gap:0}}
-@media(max-width:1320px){.tools #bToJoin{display:none}}
+@media(max-width:1480px){.tools #bFind,.tools #bNotes{font-size:0;gap:0}}
+@media(max-width:1480px){.tools #bToJoin{display:none}}
