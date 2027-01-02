@@ -4,7 +4,7 @@ import { insertFiles, dropIndex, dropLine } from './js/thumbs.js';
 import { copySnap, setTool } from './js/tools.js';
 import './js/edit.js'; import './js/comments.js'; import './js/view.js'; import './js/notes.js'; import './js/ocr.js'; import './js/secure.js'; import './js/stamps.js'; import './js/form.js'; import './js/export.js'; import * as C from './js/compress.js';
 import { help as openHelp } from './js/help.js';
-import { checkUpdate, languageMenu, onInstall, support, setFeedback } from './js/welcome.js'; import { print, batch } from './js/print.js';
+import { checkUpdate, languageMenu, onInstall, support, setFeedback, whatsNew } from './js/welcome.js'; import { print, batch } from './js/print.js';
 import * as J from './js/join.js'; import './js/printer.js'; import './js/docinfo.js';
 
 const VIEWS = { read: 'vRead', join: 'vJoin', comp: 'vComp' }; let view = 'read';
@@ -26,7 +26,7 @@ $('mJoin').onclick = () => mode('join'); $('bOpen').onclick = () => $('fRead').c
 $('bOffice').onclick = () => $('fOffice').click(); $('fOffice').onchange = e => { const f = [...e.target.files]; e.target.value = ''; read(f); };
 $('bSide').onclick = () => { $('side').hidden = !$('side').hidden; };
 const help = tab => openHelp(typeof tab === 'string' ? tab : 'keys', { support, checkUpdate }); setFeedback(() => help('say'));
-$('bHelp').onclick = help; $('hKeys').onclick = () => help('keys'); $('hSay').onclick = () => help('say'); $('hInfo').onclick = () => help('about'); $('hUpd').onclick = () => checkUpdate(); $('hSup').onclick = () => support();
+$('bHelp').onclick = help; $('hKeys').onclick = () => help('keys'); $('hSay').onclick = () => help('say'); $('hInfo').onclick = () => help('about'); $('hUpd').onclick = () => checkUpdate(); $('hNew').onclick = () => whatsNew(); $('hSup').onclick = () => support();
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, reading = !$('vRead').hidden, typing = e.target.matches('input,textarea,select'), go = f => { e.preventDefault(); f(); };
   if (k === 'f1') return go(help); if (c && k === 'o') return go(() => $({ read: 'fRead', join: 'fJoin', comp: 'fComp' }[view]).click()); if (!reading || !S.cur) return;

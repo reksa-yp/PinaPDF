@@ -140,9 +140,9 @@ ipcMain.handle('donationCheck', async () => { // true, false, atau null bila ser
   try { const r = await legacy.request(`${DONATION}/cek?kode=${donationCode()}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const ok = (await r.json()).ok === true; if (ok && !settings().donated) fs.writeFileSync(dataFile('settings'), JSON.stringify({ ...settings(), donated: true })); return ok; } catch { return null; }
 });
 ipcMain.handle('copyText', (_e, t) => clipboard.writeText(String(t).slice(0, 200)));
-ipcMain.handle('settings', () => ({ user: require('node:os').userInfo().username, donated: !!settings().donated, printerAsked: !!settings().printerAsked, updated: process.argv.includes('--updated') }));
+ipcMain.handle('settings', () => ({ user: require('node:os').userInfo().username, donated: !!settings().donated, printerAsked: !!settings().printerAsked, updated: process.argv.includes('--updated'), seen: settings().seen || '', old: fs.existsSync(dataFile('settings')) }));
 ipcMain.handle('setting', async (_e, key, value) => {
-  if (key !== 'lang' && key !== 'printerAsked' && (key !== 'donated' || DONATION)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
+  if (key !== 'lang' && key !== 'printerAsked' && key !== 'seen' && (key !== 'donated' || DONATION)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
   if (key === 'lang') { lang = value === 'id' ? 'id' : 'en'; if (onWin()) { execFile('reg', ['add', REG, '/v', 'Language', '/d', lang, '/f'], { windowsHide: true }, () => {}); for (const [v, t] of [['Combine', say('Combine dengan PinaPDF', 'Combine with PinaPDF')], ['Compress', say('Kompres dengan PinaPDF', 'Compress with PinaPDF')]]) execFile('reg', ['query', VERB + v], { windowsHide: true }, e => { if (!e) execFile('reg', ['add', VERB + v, '/ve', '/d', t, '/f'], { windowsHide: true }, () => {}); }); } }
 });
 ipcMain.on('reload', () => { ready = false; const o = win; createWindow(); o.destroy(); });
@@ -181,7 +181,10 @@ ipcMain.handle('printerSet', async (_e, want) => { // { code, why }: 0 berhasil,
 
 // Update dari GitHub Releases. Diunduh hanya bila pengguna setuju.
 let updater = null, token = null, offered = null;
-const notesOf = n => (Array.isArray(n) ? n.map(x => x.note).join('\n') : String(n || '')).replace(/<\/(li|p|h\d)>|<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').split('\n').map(l => l.replace(/^[\s*#-]+/, '').trim()).filter(Boolean).slice(0, 12);
+function notesOf(n) { // catatan rilis berisi daftar Inggris, lalu daftar di bawah judul "Bahasa Indonesia"
+  const all = Array.isArray(n) ? n.map(x => x.note).join('\n') : String(n || ''), [en, id] = all.split(/<h\d[^>]*>(?:\s|<[^h][^>]*>)*Bahasa Indonesia[\s\S]*?<\/h\d>/), part = lang === 'id' && id ? id : en, li = part.match(/<li[\s\S]*?<\/li>/g); return linesOf(li ? li.join('\n') : part);
+}
+const linesOf = s => s.replace(/<\/(li|p|h\d)>|<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').split('\n').map(l => l.replace(/^[\s*#-]+/, '').trim()).filter(Boolean).slice(0, 12);
 async function check() {
   if (!updater) return 'none'; try { const r = await updater.checkForUpdates(); if (!r?.isUpdateAvailable) return 'none'; offered = r.updateInfo.version; win?.webContents.send('update', { version: offered, notes: notesOf(r.updateInfo.releaseNotes), current: app.getVersion() }); return 'found'; } catch { return 'error'; }
 }

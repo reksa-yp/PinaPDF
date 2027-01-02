@@ -12,13 +12,23 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 fs.writeFileSync(at('dok.pdf'), await pdf(3));
 for (const n of ['foto10.png', 'foto2.png', 'foto1.png', 'foto é 3.png']) fs.writeFileSync(at(n), png);
 fs.writeFileSync(at('catatan.txt'), 'Halo'); fs.writeFileSync(at('Gabungan.pdf'), 'jangan ditimpa');
-for (const d of ['profil', 'profil-gambar', 'profil-en']) { fs.mkdirSync(at(d)); fs.writeFileSync(at(d + '/pengaturan.json'), JSON.stringify(d === 'profil-en' ? {} : { lang: 'id', donated: true })); }
+for (const d of ['profil', 'profil-gambar', 'profil-en']) { fs.mkdirSync(at(d)); fs.writeFileSync(at(d + '/pengaturan.json'), JSON.stringify(d === 'profil-en' ? { seen: '99.0.0' } : { lang: 'id', donated: true, seen: '99.0.0' })); }
 const list = (name, files) => { fs.writeFileSync(at(name), files.map(at).join('\r\n')); return at(name); };
 process.env.PINAPDF_DONATION = ''; // uji tidak memanggil server sungguhan
 const quit = async a => { const p = a.process(), gone = new Promise(r => p.exitCode !== null ? r() : p.once('exit', r)); await a.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, new Promise(r => setTimeout(r, 8000))]); }; // tunggu kunci profil dilepas
 const flags = process.platform === 'linux' ? ['--no-sandbox'] : [];
 
 const data = '--user-data-dir=' + at('profil'); flags.push(data);
+// Popup "Yang baru": muncul sekali setelah update, tidak muncul pada pemasangan pertama.
+for (const [nama, isi, harap] of [['baru', null, 0], ['lama', { lang: 'id', donated: true, printerAsked: true }, 1], ['lompat', { donated: true, printerAsked: true, seen: '1.3.1' }, 3]]) {
+  fs.mkdirSync(at('profil-' + nama)); const file = at(`profil-${nama}/pengaturan.json`), now = JSON.parse(fs.readFileSync('package.json', 'utf8')).version; if (isi) fs.writeFileSync(file, JSON.stringify(isi));
+  for (const kali of [1, 2]) {
+    const a = await _electron.launch({ executablePath: electron, args: ['.', ...flags, '--user-data-dir=' + at('profil-' + nama)] }), p = await a.firstWindow(); await p.waitForSelector('#bHelp');
+    if (harap && kali === 1) { await p.waitForSelector('dialog.newsd'); const t = await p.innerText('dialog.newsd'); assert.match(t, nama === 'lama' ? /Yang baru di PinaPDF 1\./ : /What’s new in PinaPDF[\s\S]*Version 1\.4\.1[\s\S]*Version 1\.4\.0/); assert.equal(await p.locator('dialog.newsd ul').count(), harap); await p.waitForTimeout(300); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `yang-baru-${nama}.png`) }); await p.click('dialog.newsd .main'); await p.waitForFunction(() => !document.querySelector('dialog')); }
+    else { await p.waitForTimeout(1800); assert.equal(await p.locator('dialog.newsd').count(), 0, nama + kali); }
+    await quit(a); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).seen, now);
+  }
+}
 // Gabung gambar saja, lalu buka di pembaca: area baca harus tampil penuh dan gambarnya terlihat.
 {
   const a = await _electron.launch({ executablePath: electron, args: ['.', ...flags, '--user-data-dir=' + at('profil-gambar'), '--combine', at('foto1.png'), at('foto2.png')] }), p = await a.firstWindow();

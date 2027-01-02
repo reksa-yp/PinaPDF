@@ -1,6 +1,6 @@
 // Dukungan lewat Saweria, pemberitahuan update, dan pilihan bahasa.
 import { tr, $, el, btn, toast, modal, menu, progress } from './ui.js';
-import { lang } from './i18n.js';
+import { lang } from './i18n.js'; import { changes, since } from './changes.js';
 const api = window.pinapdf; let donated = true; const idle = async () => { while (document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 700)); };
 let openFeedback = () => {}; export const setFeedback = f => { openFeedback = f; };
 let watch = 0; function thanks() { donated = true; clearInterval(watch); watch = 0; $('bSup').hidden = true; document.querySelector('dialog.sup')?.close(); toast(tr`Terima kasih atas dukungannya! Pesan ini tidak akan muncul lagi.`); }
@@ -31,6 +31,13 @@ async function offer({ version, notes, current }) {
 }
 export async function checkUpdate() { toast(tr`Memeriksa update…`); const r = await api.updateCheck(); if (r === 'none') toast(tr`PinaPDF sudah versi terbaru.`); else if (r === 'error') toast(tr`Tidak bisa memeriksa update. Cek koneksi internet.`); else $('toast').hidden = true; }
 api.onUpdate(offer);
+const listOf = a => { const u = el('ul', 'notes'); for (const n of a) u.append(el('li', '', n)); return u; };
+export async function whatsNew(list = changes) { // setelah update: hanya yang belum pernah dilihat. Dari menu Bantuan: semuanya
+  await idle(); const one = list.length === 1, box = el('div', 'news'); for (const c of list) { if (!one) box.append(el('h3', '', tr`Versi ${c.v}`)); box.append(listOf(c[lang] || c.en)); }
+  await modal(one ? tr`Yang baru di PinaPDF ${list[0].v}` : tr`Yang baru di PinaPDF`, [box], [[tr`Mengerti`, null, 'main']], { cls: 'newsd' });
+}
 const LANGS = [['en', 'English'], ['id', 'Bahasa Indonesia']]; $('langT').textContent = lang.toUpperCase();
 export const languageMenu = canReload => { $('bLang').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4, LANGS.map(([k, n]) => [(k === lang ? '✓ ' : '') + n, async () => { if (k === lang) return; await api.setting('lang', k); canReload() ? api.reload() : toast(tr`Bahasa berubah setelah PinaPDF dibuka lagi.`); }])); }; };
-$('bSup').onclick = () => support(); api.settings().then(s => { donated = !!s.donated; $('bSup').hidden = donated; if (!donated) setTimeout(async () => { if (await api.donationCheck()) return thanks(); if (!s.updated) support(true); }, 900); }); // donatur yang memasang ulang dikenali dari kodenya
+$('bSup').onclick = () => support(); api.settings().then(async s => { donated = !!s.donated; $('bSup').hidden = donated;
+  const news = s.old ? since(s.seen, api.version) : []; if (s.seen !== api.version) await api.setting('seen', api.version); if (news.length) setTimeout(() => whatsNew(news), 600); // pemasangan pertama tidak perlu daftar perubahan
+  if (!donated) setTimeout(async () => { if (await api.donationCheck()) return thanks(); if (!s.updated && !news.length) support(true); }, 900); }); // donatur yang memasang ulang dikenali dari kodenya
