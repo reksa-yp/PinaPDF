@@ -54,7 +54,7 @@ else {
 const OLD_WINDOWS = process.platform === 'win32' && parseInt(require('node:os').release()) < 10;
 function createWindow() {
   win = new BrowserWindow({
-    width: 1200, height: 800, minWidth: 480, minHeight: 420, show: false, backgroundColor: '#102f5e', ...(OLD_WINDOWS ? {} : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#102f5e', symbolColor: '#ffffff', height: 40 } }), // Windows 7 dan 8 memakai bingkai bawaannya
+    width: 1200, height: 800, minWidth: 480, minHeight: 420, show: false, backgroundColor: '#102f5e', ...(OLD_WINDOWS ? {} : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#102f5e', symbolColor: '#ffffff', height: 42 } }), // Windows 7 dan 8 memakai bingkai bawaannya
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, additionalArguments: ['--pina-lang=' + lang, '--pina-version=' + app.getVersion()] }
   });
