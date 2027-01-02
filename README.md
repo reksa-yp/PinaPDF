@@ -9,8 +9,11 @@ Aplikasi Windows gratis untuk membaca, mengedit, dan menggabungkan PDF. Bahasa I
 ## Features
 
 - **Read:** tabs, thumbnails, zoom, text search, bookmarks, password-protected PDFs, printing.
-- **Edit:** click existing text to change it, drag text and images to move them, add or delete images, add text, boxes, lines and covers, pen, highlighter, signature.
+- **Edit:** click existing text to change it, drag text and images to move them, add or delete images, add text, boxes, lines and covers, signature.
 - **Forms:** fill in text boxes, check boxes, options and lists.
+- **Comment:** highlight, underline, strike through, sticky notes with replies, pen and stamps. Saved as standard PDF annotations, so they stay editable here and in other PDF apps.
+- **View:** one or two pages side by side, night mode, full screen.
+- **Print:** scaling, posters, several pages per sheet, booklets, two-sided, odd or even pages, reverse order, grayscale, with or without comments, and several PDFs at once.
 - **Pages:** select, reorder, rotate, delete, duplicate, insert and split. Add page numbers or a watermark.
 - **Convert:** PDF to Word, Excel, PowerPoint, JPG or PNG. Word and Excel to PDF, and older Office files when Microsoft Office or LibreOffice is installed.
 - **PinaPDF printer:** print from any program and the result opens in PinaPDF. Windows 10 and 11, turned on under Tools.
@@ -37,7 +40,8 @@ The Windows 7 version has the same features except the PinaPDF printer on Window
 - Without Microsoft Office or LibreOffice, Word and Excel files are laid out by PinaPDF itself and can look slightly different. Excel charts are left out.
 - Text editing works line by line and uses Arial, Times New Roman or Courier New, adjusted to the original width. Non-Latin text is not supported yet.
 - A cover removes the text below it, not images below it. For scans, use Flatten afterwards.
-- After saving and reopening, strokes, signatures and shapes are part of the page.
+- After saving and reopening, signatures, added text and shapes are part of the page. Comments stay editable.
+- Pages are sent to the printer as images, up to 600 DPI.
 - Images inside grouped graphics, and images that fill the whole page, cannot be moved.
 - Reordering, deleting or combining pages drops the outline and form fields of the source PDF.
 - Signatures are images, not certified digital signatures.

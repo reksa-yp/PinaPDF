@@ -1,9 +1,10 @@
 // Gambar yang sudah ada di isi halaman PDF: menemukan letaknya, mengeluarkannya dari halaman, dan menggambarnya lagi di tempat baru.
 import { el } from './ui.js';
 import { tokens } from './erase.js';
+import { stripMarks } from './markup.js';
 const L = window.PDFLib, N = L.PDFName.of;
 const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
-const loaded = new WeakMap(); export const docOf = src => { if (!loaded.has(src)) loaded.set(src, L.PDFDocument.load(src.bytes, { updateMetadata: false })); return loaded.get(src); };
+const loaded = new WeakMap(); export const docOf = src => { if (!loaded.has(src)) loaded.set(src, L.PDFDocument.load(src.bytes, { updateMetadata: false }).then(d => stripMarks(d, src))); return loaded.get(src); };
 function content(node) {
   const ctx = node.context, C = ctx.lookup(node.get(N('Contents'))), list = C instanceof L.PDFArray ? C.asArray().map(r => ctx.lookup(r)) : C ? [C] : [], parts = list.map(s => s instanceof L.PDFRawStream ? L.decodePDFRawStream(s).decode() : s.getUnencodedContents());
   const b = new Uint8Array(parts.reduce((n, p) => n + p.length + 1, 0)); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; b[at++] = 10; } return b;

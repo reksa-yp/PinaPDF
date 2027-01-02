@@ -2,16 +2,16 @@ import { tr, $, el, toast, modal } from './js/ui.js';
 import { S, on, replaceDoc, openFiles, openAny, openBytes, show, closeDoc, save, undo, redo, openFind, zoomBy, setZoom, layout, title, dirty } from './js/reader.js';
 import { insertFiles, dropIndex, dropLine } from './js/thumbs.js';
 import { copySnap, setTool } from './js/tools.js';
-import './js/edit.js'; import './js/notes.js'; import './js/ocr.js'; import './js/secure.js'; import './js/stamps.js'; import './js/form.js'; import './js/export.js'; import * as C from './js/compress.js';
+import './js/edit.js'; import './js/comments.js'; import './js/view.js'; import './js/notes.js'; import './js/ocr.js'; import './js/secure.js'; import './js/stamps.js'; import './js/form.js'; import './js/export.js'; import * as C from './js/compress.js';
 import { help as openHelp } from './js/help.js';
-import { checkUpdate, languageMenu, onInstall, support, setFeedback } from './js/welcome.js'; import { print } from './js/print.js';
+import { checkUpdate, languageMenu, onInstall, support, setFeedback } from './js/welcome.js'; import { print, batch } from './js/print.js';
 import * as J from './js/join.js'; import './js/printer.js';
 
 const VIEWS = { read: 'vRead', join: 'vJoin', comp: 'vComp' }; let view = 'read';
 // Kelompok alat di bilah atas
-let group = 'home'; const EDIT = ['edit', 'pen', 'mark', 'erase', 'sign'], tabs = [...document.querySelectorAll('[data-rb]')];
+let group = 'home'; const OF = { edit: 'edit', sign: 'edit', pen: 'note', mark: 'note', erase: 'note', hl: 'note', ul: 'note', sq: 'note', st: 'note', note: 'note', stamp: 'note' }, tabs = [...document.querySelectorAll('[data-rb]')];
 function marks() { const r = !$('vRead').hidden; for (const b of tabs) b.setAttribute('aria-selected', r && b.dataset.rb === group); $('mJoin').setAttribute('aria-selected', view === 'join'); $('mComp').setAttribute('aria-selected', view === 'comp'); for (const g of document.querySelectorAll('.grp')) g.hidden = g.dataset.g !== group; document.body.dataset.g = group; }
-for (const b of tabs) b.onclick = () => { if (b.dataset.rb !== group && EDIT.includes($('pages').dataset.tool) && b.dataset.rb !== 'edit') setTool('text'); group = b.dataset.rb; mode('read'); };
+for (const b of tabs) b.onclick = () => { if (b.dataset.rb !== group && OF[$('pages').dataset.tool] && OF[$('pages').dataset.tool] !== b.dataset.rb) setTool('text'); group = b.dataset.rb; mode('read'); };
 function mode(m) { view = m; for (const k in VIEWS) $(VIEWS[k]).hidden = k !== m; marks(); if (m === 'read' && S.cur) layout(); J.hooks.title(); }
 J.hooks.title = C.hooks.title = () => { openButtons(); const n = J.items.length, c = C.items.length; document.title = view === 'join' ? (n ? tr`Gabung ${n} file - PinaPDF` : tr`Gabung file - PinaPDF`) : view === 'comp' ? (c ? tr`Kompres ${c} file - PinaPDF` : tr`Kompres PDF - PinaPDF`) : title(); };
 const adder = () => view === 'comp' ? C : J; // daftar yang sedang tampil
@@ -27,7 +27,7 @@ addEventListener('keydown', e => {
   if (k === 'f1') return go(help); if (c && k === 'o') return go(() => $({ read: 'fRead', join: 'fJoin', comp: 'fComp' }[view]).click()); if (!reading || !S.cur) return;
   if (k === 'f12') return go(() => save(S.cur, true)); if (k === 'escape' && !typing) return setTool('text'); if (!c) return;
   if (k === 'c' && !typing && !String(getSelection())) return copySnap() && e.preventDefault(); if (typing && 'zy'.includes(k)) return;
-  const f = { s: () => save(S.cur, e.shiftKey), p: print, w: () => closeDoc(S.cur), z: e.shiftKey ? redo : undo, y: redo, f: openFind, '=': () => zoomBy(1.2), '+': () => zoomBy(1.2), '-': () => zoomBy(1 / 1.2), 0: () => setZoom('width') }[k]; if (f) go(f);
+  const f = { s: () => save(S.cur, e.shiftKey), p: e.shiftKey ? batch : () => print(), w: () => closeDoc(S.cur), z: e.shiftKey ? redo : undo, y: redo, f: openFind, '=': () => zoomBy(1.2), '+': () => zoomBy(1.2), '-': () => zoomBy(1 / 1.2), 0: () => setZoom('width') }[k]; if (f) go(f);
 });
 
 // Seret file dari Explorer: ke thumbnail = sisipkan, ke tempat lain = buka atau tambah ke daftar

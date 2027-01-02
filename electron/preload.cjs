@@ -40,5 +40,10 @@ contextBridge.exposeInMainWorld('pinapdf', {
   printer: () => ipc.invoke('printer'),
   printerSet: on => ipc.invoke('printerSet', on),
   printers: () => ipc.invoke('printers'),
-  print: options => ipc.invoke('print', options)
+  printInfo: name => ipc.invoke('printInfo', name),
+  printProps: name => ipc.invoke('printProps', name),
+  printStart: () => ipc.invoke('printStart'),
+  printSheet: (id, bytes) => ipc.invoke('printSheet', id, bytes),
+  printStop: id => ipc.invoke('printStop', id),
+  printGo: (id, job) => ipc.invoke('printGo', id, job)
 });

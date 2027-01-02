@@ -14,7 +14,7 @@ const sized = a => ({ ...a, w: Math.max(4, ...a.text.split('\n').map(l => textWi
 const keepTop = (a, n) => { const o = sigBox(a)[3], q = sigBox(n)[3]; return { ...n, x: n.x + o[0] - q[0], y: n.y + o[1] - q[1] }; }; // ukuran berubah, pojok kiri atas tetap
 const find = id => { const d = S.cur; if (!d || !id) return null; for (let i = 0; i < d.pages.length; i++) { const k = d.pages[i].ann.findIndex(a => a.id === id); if (k >= 0) return { d, i, k, P: d.pages[i], a: d.pages[i].ann[k] }; } return null; };
 const change = (f, a) => setPage(f.d, f.i, { ann: f.P.ann.with(f.k, a) }), pageEl = i => box.children[i];
-function hit(P, x, y) { return P.ann.findLastIndex(a => { if (a.tag === 'wm') return false; if (!isBox(a)) return touches(a, x, y, 3); if (a.t === 'text' && !a.text) return false; const [u, v] = local(a, x, y); return u >= -2 && u <= a.w + 2 && v >= -2 && v <= a.h + 2; }); }
+function hit(P, x, y) { return P.ann.findLastIndex(a => { if (a.tag === 'wm' || ['mark', 'note', 'stamp'].includes(a.t)) return false; if (!isBox(a)) return touches(a, x, y, 3); if (a.t === 'text' && !a.text) return false; const [u, v] = local(a, x, y); return u >= -2 && u <= a.w + 2 && v >= -2 && v <= a.h + 2; }); }
 function pick(id) { if (pic) { const i = S.cur?.pages.findIndex(P => P.id === pic.pid); pic = null; if (i >= 0 && pageEl(i)) paint(pageEl(i)); strip(); } if (sel === id) return; const old = find(sel); sel = id; const now = find(id); for (const f of [old, now]) if (f) paint(pageEl(f.i)); if (now?.a.t === 'text') for (const k of ['font', 'size', 'c', 'b', 'i']) style[k] = now.a[k]; strip(); }
 
 // ---------- Teks yang sudah ada di halaman ----------

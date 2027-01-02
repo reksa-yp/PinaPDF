@@ -3,7 +3,8 @@
 import * as pdfjs from '../lib/pdf.min.js';
 import { el, uid } from './ui.js';
 import { eraseText } from './erase.js';
-import { dropImages, stampImage } from './images.js';
+import { dropImages, stampImage, docOf } from './images.js';
+import { isMark, isSoft, drawMark, inkPath, importMarks, stripMarks, writeMarks } from './markup.js';
 const LIB = new URL('../lib/', import.meta.url).href;
 pdfjs.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.js';
 export { pdfjs, LIB };
@@ -14,13 +15,13 @@ export function loadPdf(bytes, onPassword) {
   if (onPassword) task.onPassword = async (set, why) => { const p = await onPassword(why === 2); p == null ? task.destroy() : set(p); };
   return task.promise;
 }
-export async function openSource(bytes, onPassword) {
+export async function openSource(bytes, onPassword, { marks = true } = {}) { // marks: komentar PDF menjadi objek yang bisa diubah
   let password = null; const pdf = await loadPdf(bytes, onPassword && (async w => password = await onPassword(w))), proxies = [];
   for (let i = 1; i <= pdf.numPages; i++) proxies.push(await pdf.getPage(i));
   const perms = await pdf.getPermissions(); // null = tidak dienkripsi
-  return { pdf, bytes, proxies, password, locked: perms !== null, canPrint: perms === null || perms.includes(4), images: {} };
+  const src = { pdf, bytes, proxies, password, locked: perms !== null, canPrint: perms === null || perms.includes(4), images: {} }; if (marks) try { await importMarks(src, proxies, () => PDFDocument.load(bytes, { updateMetadata: false })); } catch (x) { console.warn('komentar:', x.message); } return src;
 }
-export const pagesOf = src => src.proxies.map((_, i) => ({ id: uid(), src, i, rot: 0, ann: [], ocr: null }));
+export const pagesOf = src => src.proxies.map((_, i) => ({ id: uid(), src, i, rot: 0, ann: src.notes?.[i] || [], ocr: null }));
 export const proxy = P => P.view || P.src.proxies[P.i]; // view: tampilan halaman setelah gambarnya dikeluarkan
 export const rotation = P => (proxy(P).rotate + P.rot) % 360;
 export const viewport = (P, scale) => proxy(P).getViewport({ scale, rotation: rotation(P) });
@@ -39,11 +40,9 @@ export const textWidth = (s, a) => { ruler.font = cssFont(a, 100); return ruler.
 export function drawAnn(g, ann, v) {
   for (const a of ann) {
     g.save();
-    if (a.t === 'ink') {
-      g.globalAlpha = a.a; g.strokeStyle = a.c; g.lineWidth = a.w * v.scale; g.lineCap = g.lineJoin = 'round'; g.beginPath();
-      for (let k = 0; k < a.pts.length; k += 2) { const [x, y] = v.convertToViewportPoint(a.pts[k], a.pts[k + 1]); k ? g.lineTo(x + .01, y) : g.moveTo(x, y); }
-      g.stroke();
-    } else if (a.t === 'rect' || a.t === 'text') {
+    if (a.t === 'ink') { g.globalAlpha = a.a; g.strokeStyle = a.c; g.lineWidth = a.w * v.scale; g.lineCap = g.lineJoin = 'round'; inkPath(g, a, v); }
+    else if (isMark(a)) drawMark(g, a, v);
+    else if (a.t === 'rect' || a.t === 'text') {
       const put = (b, f) => { const [x, y] = v.convertToViewportPoint(b.x, b.y); g.save(); g.translate(x, y); g.rotate((v.rotation - b.ang) * Math.PI / 180); f(b.w * v.scale, b.h * v.scale); g.restore(); };
       if (a.cover) put(a.cover, (w, h) => { g.fillStyle = a.cover.c; g.fillRect(0, -h, w, h); });
       if (a.t === 'rect') put(a, (w, h) => { if (a.fill) { g.fillStyle = a.fill; g.fillRect(0, -h, w, h); } else { g.strokeStyle = a.c; g.lineWidth = a.sw * v.scale; g.strokeRect(0, -h, w, h); } });
@@ -57,12 +56,25 @@ export function drawAnn(g, ann, v) {
 // Sudut-sudut tanda tangan dalam koordinat PDF: anchor kiri bawah, diputar berlawanan jarum jam sebesar ang.
 export function sigBox(a) { const r = a.ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), p = (u, v) => [a.x + u * c - v * s, a.y + u * s + v * c]; return [p(0, 0), p(a.w, 0), p(a.w, a.h), p(0, a.h)]; }
 
-export async function renderPage(P, scale, { ann = true, signal } = {}) {
+const VIEW = pdfjs.AnnotationMode.ENABLE_STORAGE; // anotasi yang diambil alih (src.hide) tidak ikut digambar
+export const paintPage = (P, o) => proxy(P).render({ annotationMode: VIEW, ...o });
+export async function renderPage(P, scale, { ann = true, print = false, signal } = {}) { // print: ikon catatan tempel tidak ikut
   let v = viewport(P, scale); const k = Math.min(1, Math.sqrt(40e6 / (v.width * v.height))); if (k < 1) v = viewport(P, scale * k);
   const c = el('canvas'); c.width = Math.max(1, Math.round(v.width)); c.height = Math.max(1, Math.round(v.height));
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  const t = proxy(P).render({ canvasContext: g, viewport: v }); if (signal) signal.cancel = () => t.cancel(); await t.promise;
-  if (ann) { for (const a of P.ann) if (a.img) await image(a.img); drawAnn(g, P.ann, v); } return c;
+  const t = paintPage(P, { canvasContext: g, viewport: v }); if (signal) signal.cancel = () => t.cancel(); await t.promise;
+  if (ann) { const list = print ? P.ann.filter(a => a.t !== 'note') : P.ann; for (const a of list) if (a.img) await image(a.img); g.globalCompositeOperation = 'multiply'; drawAnn(g, list.filter(isSoft), v); g.globalCompositeOperation = 'source-over'; drawAnn(g, list.filter(a => !isSoft(a)), v); } return c;
+}
+// Hanya sebagian isi halaman, untuk cetak: doc (tanpa komentar), stamp (dengan stempel), form (isian saja), notes (komentar saja)
+const only = new WeakMap(); async function partOf(P, what) {
+  const m = only.get(P) || {}; only.set(P, m); return m[what] ??= (async () => {
+    const d = await PDFDocument.create(), from = await docOf(P.src), [page] = await d.copyPages(from, [P.i]); d.addPage(page); const A = page.node.Annots(), type = r => String(d.context.lookup(r)?.get(L.PDFName.of('Subtype'))).slice(1); if (P.cut) dropImages(d, page, P.cut);
+    const keep = { doc: t => t === 'Widget' || t === 'Link', stamp: t => t === 'Widget' || t === 'Link' || t === 'Stamp', form: t => t === 'Widget', notes: t => t !== 'Widget' && t !== 'Link' && t !== 'Popup' && t !== 'Text' }[what]; if (A) for (let i = A.size() - 1; i >= 0; i--) if (!keep(type(A.get(i)))) A.remove(i);
+    if (what === 'form' || what === 'notes') page.node.delete(L.PDFName.of('Contents')); return (await loadPdf(await d.save())).getPage(1);
+  })();
+}
+export async function renderOnly(P, scale, what) {
+  const view = await partOf(P, what), ann = P.ann.filter(a => what === 'doc' ? !isMark(a) : what === 'stamp' ? !isMark(a) || a.t === 'stamp' : what === 'notes' ? isMark(a) : false); return renderPage({ ...P, view, ann }, scale, { print: true });
 }
 export const toBlob = (c, type = 'image/png', q) => new Promise(r => c.toBlob(r, type, q));
 export const blobBytes = async b => new Uint8Array(await b.arrayBuffer());
@@ -76,6 +88,7 @@ export async function pageText(P) { // urutan string yang sama dengan lapisan te
 export const report = { left: false }; // true bila ada teks asli yang hanya tertutup, tidak terhapus
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 async function stamp(out, page, P, fonts, same) {
+  const marks = P.ann.filter(isMark); if (marks.length) await writeMarks(out, page, marks, fonts); P = { ...P, ann: P.ann.filter(a => !isMark(a)) };
   if (!P.ann.length && !P.ocr && !P.cut) return; if (P.cut) dropImages(out, page, P.cut);
   const ctx = out.context, node = page.node; node.normalize();
   const gone = P.ann.filter(a => a.cover || (a.t === 'rect' && a.fill)).map(a => a.cover || a); // teks di bawah editan dan penutup benar-benar dihapus dari PDF
@@ -93,11 +106,7 @@ async function stamp(out, page, P, fonts, same) {
   }
   page.pushOperators(...ops); ops.length = 0;
   const box = b => { const r = b.ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return L.concatTransformationMatrix(c, s, -s, c, b.x, b.y); };
-  for (const a of P.ann) { ops.length = 0; if (a.t === 'ink') {
-    const gs = node.newExtGState('PinaGS', ctx.register(ctx.obj({ Type: 'ExtGState', CA: a.a })));
-    ops.push(q(), L.setGraphicsState(gs), L.setStrokingRgbColor(...hex(a.c)), L.setLineWidth(a.w), L.setLineCap(1), L.setLineJoin(1), L.moveTo(a.pts[0], a.pts[1]));
-    for (let k = 2; k < a.pts.length; k += 2) ops.push(L.lineTo(a.pts[k] + .01, a.pts[k + 1])); ops.push(L.stroke(), Q());
-  } else if (a.t === 'rect' || a.t === 'text') {
+  for (const a of P.ann) { ops.length = 0; if (a.t === 'rect' || a.t === 'text') {
     if (a.cover) ops.push(q(), box(a.cover), L.setFillingRgbColor(...hex(a.cover.c)), L.rectangle(0, 0, a.cover.w, a.cover.h), L.fill(), Q());
     if (a.t === 'rect') ops.push(q(), box(a), ...(a.fill ? [L.setFillingRgbColor(...hex(a.fill)), L.rectangle(0, 0, a.w, a.h), L.fill()] : [L.setStrokingRgbColor(...hex(a.c)), L.setLineWidth(a.sw), L.rectangle(0, 0, a.w, a.h), L.stroke()]), Q());
     else if (a.text) {
@@ -110,21 +119,22 @@ async function stamp(out, page, P, fonts, same) {
   if (a.from) await stampImage(out, page, a, fonts.copied ??= new Map(), same && a.from.src === P.src);
   else if (a.img) { fonts[a.img] ??= await (a.img.startsWith('data:image/jpeg') ? out.embedJpg(a.img) : out.embedPng(a.img)); page.drawImage(fonts[a.img], { x: a.x, y: a.y, width: a.w, height: a.h, rotate: degrees(a.ang) }); } }
 }
+const asRead = P => P.ann === P.src.notes?.[P.i] || (!P.ann.length && !P.src.notes?.[P.i]); // komentar masih sama dengan di file
 // Menulis daftar halaman menjadi byte PDF.
 // raster: fungsi P -> canvas bila halaman itu harus dijadikan gambar (Ratakan).
 export async function build(pages, { raster, onPage } = {}) {
   const src0 = pages[0].src; if (pages.some(P => P.src.locked)) throw new Error('locked');
   const same = pages.length === src0.proxies.length && pages.every((P, k) => P.src === src0 && P.i === k);
-  if (same && !raster && pages.every(P => !P.rot && !P.ann.length && !P.ocr && !P.cut)) return src0.bytes;
+  if (same && !raster && pages.every(P => !P.rot && asRead(P) && !P.ocr && !P.cut)) return src0.bytes;
   report.left = false; const fonts = {}; let out, list;
-  if (same && !raster) { out = await PDFDocument.load(src0.bytes, { updateMetadata: false }); list = out.getPages(); } // bookmark, form, dan metadata asli tetap ada
+  if (same && !raster) { out = stripMarks(await PDFDocument.load(src0.bytes, { updateMetadata: false }), src0); list = out.getPages(); } // bookmark, form, dan metadata asli tetap ada
   else {
     out = await PDFDocument.create(); list = []; const loaded = new Map(), groups = new Map(), seen = new Map();
     for (const [k, P] of pages.entries()) { // salinan ganda halaman yang sama harus terpisah supaya coretannya tidak ikut
       if (raster?.(P)) continue; const key = P.src, n = seen.get(key)?.get(P.i) || 0; if (!seen.has(key)) seen.set(key, new Map()); seen.get(key).set(P.i, n + 1);
       if (!groups.has(key)) groups.set(key, []); (groups.get(key)[n] ??= []).push([k, P.i]);
     }
-    for (const [src, rounds] of groups) { if (!loaded.has(src)) loaded.set(src, await PDFDocument.load(src.bytes, { updateMetadata: false })); for (const r of rounds) { const got = await out.copyPages(loaded.get(src), r.map(x => x[1])); r.forEach((x, j) => { list[x[0]] = got[j]; }); } }
+    for (const [src, rounds] of groups) { if (!loaded.has(src)) loaded.set(src, stripMarks(await PDFDocument.load(src.bytes, { updateMetadata: false }), src)); for (const r of rounds) { const got = await out.copyPages(loaded.get(src), r.map(x => x[1])); r.forEach((x, j) => { list[x[0]] = got[j]; }); } }
     for (const [k, P] of pages.entries()) {
       const dpi = raster?.(P);
       if (dpi) { const v = viewport(P, 1), c = await renderPage(P, dpi / 72), im = await out.embedJpg(await blobBytes(await toBlob(c, 'image/jpeg', .92))); c.width = 0; out.addPage([v.width, v.height]).drawImage(im, { x: 0, y: 0, width: v.width, height: v.height }); }

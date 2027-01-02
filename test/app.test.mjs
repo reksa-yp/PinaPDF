@@ -79,7 +79,7 @@ try {
   const pages = async f => (await PDFDocument.load(fs.readFileSync(at(f)))).getPageCount();
   const saved = n => page.waitForFunction(t => document.querySelector('#toast').innerText.includes(t), n);
   const drag = async (sel, a, b) => { const r = await page.locator(sel).boundingBox(); await page.mouse.move(r.x + a[0], r.y + a[1]); await page.mouse.down(); await page.mouse.move(r.x + (a[0] + b[0]) / 2, r.y + (a[1] + b[1]) / 2, { steps: 4 }); await page.mouse.move(r.x + b[0], r.y + b[1], { steps: 4 }); await page.mouse.up(); };
-  const ink = () => page.evaluate(() => { const c = document.querySelector('.page .ov'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  const ink = () => page.evaluate(() => { let n = 0; for (const c of document.querySelectorAll('.page:first-child .ov')) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; } return n; });
   const text = async f => { const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'); const p = await getDocument({ data: new Uint8Array(fs.readFileSync(at(f))), verbosity: 0 }).promise, o = []; for (let i = 1; i <= p.numPages; i++) o.push((await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join('').trim()); return o; };
   const shot = async n => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); };
   await page.click('[data-rb=home]'); await page.waitForFunction(() => document.querySelectorAll('.page .ov').length > 0); await page.waitForTimeout(300);
@@ -121,7 +121,7 @@ try {
   await page.evaluate(() => { const s = document.querySelector('.textLayer span'); getSelection().selectAllChildren(s); }); await page.click('#nTake'); await page.fill('dialog input', 'Topik uji'); await page.click('dialog .main'); await page.waitForSelector('#nlist .nb'); await page.waitForSelector('.nh', { state: 'attached' });
   await page.locator('.th').nth(0).click(); await use('[data-tool=snap]'); await page.waitForTimeout(600);
   for (let k = 0; k < 3 && !await page.locator('#menu button').count(); k++) { if (k) console.log('menu snapshot belum muncul:', await page.evaluate(() => { const r = document.querySelector('.page').getBoundingClientRect(), e = document.elementFromPoint(r.x + 20, r.y + 200); return JSON.stringify([r.x, r.y, r.width, e?.id, e?.className, e?.tagName]); })); await drag('.page >> nth=0', [20, 200], [220, 320]); await page.waitForTimeout(800); }
-  await page.click('#menu button >> nth=2'); await page.waitForSelector('#nlist img'); await shot('catatan');
+  await page.click('#menu button:has-text("Tambah ke catatan")'); await page.waitForSelector('#nlist img'); await shot('catatan');
   await page.click('#nExp'); await page.click('dialog .main'); await saved('Topik uji.docx tersimpan'); assert.equal(fs.readFileSync(at('Topik uji.docx')).subarray(0, 2).toString(), 'PK');
 
   // ---------- Edit ----------
@@ -182,14 +182,11 @@ try {
   await app.evaluate(({ ipcMain, BrowserWindow }) => { for (const k of ['updateDownload']) ipcMain.removeHandler(k); ipcMain.handle('updateDownload', async e => { for (const v of [.2, .6, 1]) { e.sender.send('progress', v); await new Promise(r => setTimeout(r, 120)); } return true; }); ipcMain.removeAllListeners('updateInstall'); ipcMain.on('updateInstall', () => { globalThis.pasang = true; }); BrowserWindow.getAllWindows()[0].webContents.send('update', { version: '9.9.9', current: '1.0.0', notes: ['Fitur baru', 'Perbaikan'] }); });
   await page.waitForSelector('dialog .notes li'); await shot('update'); await page.click('dialog .main'); await page.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('siap dipasang')); await page.click('dialog .main'); await page.waitForTimeout(200); assert.equal(await app.evaluate(() => globalThis.pasang), true);
 
-  // Cetak: pratinjau, lalu tata letak lembar diperiksa lewat PDF
-  await app.evaluate(({ ipcMain, BrowserWindow }, out) => {
-    ipcMain.removeHandler('printers'); ipcMain.handle('printers', () => [{ name: 'Uji', displayName: 'Printer uji', isDefault: true }]); ipcMain.removeHandler('print');
-    ipcMain.handle('print', async (_e, o) => { const b = await BrowserWindow.getAllWindows()[0].webContents.printToPDF({ landscape: o.landscape, pageSize: { width: o.paper[0] / 25400, height: o.paper[1] / 25400 }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, printBackground: true }); (process.getBuiltinModule?.('fs') ?? process.mainModule.require('fs')).writeFileSync(out, b); return true; });
-  }, at('cetak.pdf'));
-  const sheets = async () => (await PDFDocument.load(fs.readFileSync(at('cetak.pdf')))).getPages().map(p => p.getSize()).map(s => (Math.abs(s.width - 595) < 2 && Math.abs(s.height - 842) < 2 ? 'tegak' : Math.abs(s.width - 842) < 2 && Math.abs(s.height - 595) < 2 ? 'mendatar' : `${s.width}x${s.height}`));
-  await use('#bPrint'); await page.selectOption('dialog select >> nth=1', 'all'); await page.waitForSelector('.pv canvas'); await shot('cetak'); await page.click('dialog .main'); await saved('Dikirim ke printer'); assert.deepEqual(await sheets(), ['tegak', 'tegak', 'tegak']);
-  await use('#bPrint'); await page.selectOption('dialog select >> nth=1', 'all'); await page.selectOption('dialog select >> nth=4', '2'); await page.click('dialog .main'); await page.waitForFunction(() => !document.querySelector('dialog')); await page.waitForTimeout(1500); assert.deepEqual(await sheets(), ['mendatar', 'mendatar']);
+  // Cetak: pratinjau, lalu lembar yang dikirim ke printer
+  await app.evaluate(({ ipcMain }) => { const on = (k, f) => { ipcMain.removeHandler(k); ipcMain.handle(k, f); }; on('printers', () => [{ name: 'Uji', displayName: 'Printer uji', isDefault: true }]); on('printInfo', () => null); on('printSheet', () => {}); on('printGo', (_e, _id, o) => { globalThis.cetak = o; return { ok: true }; }); });
+  const sheets = async () => (await app.evaluate(() => globalThis.cetak)).sheets.map(s => (s.kind === 9 && Math.round(s.w) === 827 ? '' : 'salah ') + (s.land ? 'mendatar' : 'tegak'));
+  await use('#bPrint'); await page.selectOption('[data-k=scope]', 'all'); await page.waitForSelector('.pv canvas'); await shot('cetak'); await page.click('dialog .main'); await saved('Dikirim ke printer'); assert.deepEqual(await sheets(), ['tegak', 'tegak', 'tegak']);
+  await use('#bPrint'); await page.selectOption('[data-k=scope]', 'all'); await page.click('[data-m=multi]'); await page.click('dialog .main'); await page.waitForFunction(() => !document.querySelector('dialog')); await page.waitForTimeout(800); assert.deepEqual(await sheets(), ['mendatar', 'mendatar']);
 
   // Tab ditutup dan dibuka lagi: kembali ke halaman yang ditandai
   await page.keyboard.press('Control+w'); await page.waitForFunction(() => document.title === 'dok.pdf - PinaPDF');

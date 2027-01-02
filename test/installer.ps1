@@ -59,8 +59,29 @@ $items = $folder.Items(); $items.Filter(0x40, '*.pdf'); $items.InvokeVerbEx('Pin
 Wait-Title 'Compress 2 files - PinaPDF'
 Stop-App
 
-# Printer PinaPDF: pasang, cetak dari program lain, hasilnya terbuka di aplikasi, lalu copot
+# Mesin cetak: lembar dengan ukuran dan arah berbeda dicetak lewat driver sungguhan ke sebuah PDF
 $helper = "$app\PinaPDF-Combine.exe"
+function Ask-Helper([string[]]$a) { $i = New-Object Diagnostics.ProcessStartInfo $helper, (($a | ForEach-Object { '"' + $_ + '"' }) -join ' '); $i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $p = [Diagnostics.Process]::Start($i); $o = $p.StandardOutput.ReadToEnd(); $p.WaitForExit(); return @($p.ExitCode, $o) }
+$r = Ask-Helper '--print-info', 'Microsoft Print to PDF'
+$info = $r[1] | ConvertFrom-Json
+Write-Host "Info printer: $($info.papers.Count) ukuran kertas, margin $($info.margins -join ',')"
+if ($r[0] -or -not ($info.papers | Where-Object { $_[1] -match 'A4' })) { Fail "info printer: $($r[1])" }
+$a4 = $info.papers | Where-Object { $_[1] -match 'A4' } | Select-Object -First 1; $a3 = $info.papers | Where-Object { $_[1] -match 'A3' } | Select-Object -First 1
+$b = New-Object Drawing.Bitmap 827, 1169; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White); $g.FillRectangle([Drawing.Brushes]::Black, 0, 0, 827, 1169); $g.FillRectangle([Drawing.Brushes]::White, 100, 100, 627, 969); $b.Save("$dir\lembar.jpg", [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $b.Dispose()
+$out2 = "$dir\hasil cetak.pdf"; $tab = "`t"
+$lines = @("printer${tab}Microsoft Print to PDF", "name${tab}Uji cetak", "copies${tab}2", "collate${tab}1", "gray${tab}0", "duplex${tab}none", "file${tab}$out2", "sheet${tab}$dir\lembar.jpg${tab}$($a4[0])${tab}$($a4[2])${tab}$($a4[3])${tab}0${tab}0", "sheet${tab}$dir\lembar.jpg${tab}$($a4[0])${tab}$($a4[2])${tab}$($a4[3])${tab}1${tab}0")
+if ($a3) { $lines += "sheet${tab}$dir\lembar.jpg${tab}$($a3[0])${tab}$($a3[2])${tab}$($a3[3])${tab}0${tab}1" }
+[IO.File]::WriteAllLines("$dir\tugas.txt", $lines)
+$r = Ask-Helper '--print', "$dir\tugas.txt"
+if ($r[0]) { Fail "cetak: $($r[1])" }
+for ($i = 0; $i -lt 60 -and -not ((Test-Path $out2) -and (Get-Item $out2).Length -gt 1000); $i++) { Start-Sleep -Milliseconds 500 }
+Start-Sleep 2
+node test/printed.mjs $out2
+if ($LASTEXITCODE) { Fail 'hasil cetak salah' }
+$r = Ask-Helper '--print-info', 'Printer yang tidak ada'
+if (-not $r[0] -or $r[1] -notmatch 'error') { Fail 'printer yang tidak ada seharusnya gagal dengan keterangan' }
+
+# Printer PinaPDF: pasang, cetak dari program lain, hasilnya terbuka di aplikasi, lalu copot
 $p = Start-Process $helper -ArgumentList '--printer-on', "`"$app\PinaPDF.exe`"" -Wait:$false -PassThru
 if (-not $p.WaitForExit(120000)) { Fail 'memasang printer terlalu lama' }
 if ($p.ExitCode) { Fail "printer gagal dipasang, kode $($p.ExitCode)" }

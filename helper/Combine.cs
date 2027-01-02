@@ -23,6 +23,7 @@ static class Combine
     {
         if (args.Length > 0) switch (args[0])
         {
+            case "--print-info": case "--print-props": case "--print": return args.Length > 1 ? Print.Safe(args) : 1;
             case "--office": return args.Length > 2 ? Office.ToPdf(args[1], args[2]) : 1;
             case "--watch": return args.Length > 1 ? Printer.Watch(args[1]) : 1;
             case "--printer-on": return args.Length > 1 ? Printer.On(args[1]) : 1;

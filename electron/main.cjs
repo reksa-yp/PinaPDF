@@ -140,7 +140,7 @@ ipcMain.handle('donationCheck', async () => { // true, false, atau null bila ser
   try { const r = await legacy.request(`${DONATION}/cek?kode=${donationCode()}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const ok = (await r.json()).ok === true; if (ok && !settings().donated) fs.writeFileSync(dataFile('settings'), JSON.stringify({ ...settings(), donated: true })); return ok; } catch { return null; }
 });
 ipcMain.handle('copyText', (_e, t) => clipboard.writeText(String(t).slice(0, 200)));
-ipcMain.handle('settings', () => ({ donated: !!settings().donated, printerAsked: !!settings().printerAsked, updated: process.argv.includes('--updated') }));
+ipcMain.handle('settings', () => ({ user: require('node:os').userInfo().username, donated: !!settings().donated, printerAsked: !!settings().printerAsked, updated: process.argv.includes('--updated') }));
 ipcMain.handle('setting', async (_e, key, value) => {
   if (key !== 'lang' && key !== 'printerAsked' && (key !== 'donated' || DONATION)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
   if (key === 'lang') { lang = value === 'id' ? 'id' : 'en'; if (onWin()) { execFile('reg', ['add', REG, '/v', 'Language', '/d', lang, '/f'], { windowsHide: true }, () => {}); for (const [v, t] of [['Combine', say('Combine dengan PinaPDF', 'Combine with PinaPDF')], ['Compress', say('Kompres dengan PinaPDF', 'Compress with PinaPDF')]]) execFile('reg', ['query', VERB + v], { windowsHide: true }, e => { if (!e) execFile('reg', ['add', VERB + v, '/ve', '/d', t, '/f'], { windowsHide: true }, () => {}); }); } }
@@ -199,10 +199,26 @@ ipcMain.handle('reopen', async (_e, file) => {
 });
 ipcMain.handle('copyImage', (_e, png) => clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(png))));
 ipcMain.handle('printers', () => win.webContents.getPrintersAsync());
-ipcMain.handle('print', (_e, o) => new Promise(done => win.webContents.print({
-  silent: true, printBackground: true, margins: { marginType: 'none' }, deviceName: String(o.deviceName), landscape: !!o.landscape, color: !!o.color,
-  copies: o.copies, duplexMode: o.duplexMode, pageSize: { width: o.paper[0], height: o.paper[1] }
-}, ok => done(ok))));
+// Cetak: lembar dikirim sebagai gambar ke folder sementara, lalu dicetak helper/Print.cs lewat driver printernya.
+const helps = () => onWin() && fs.existsSync(helper()), ask = (args, timeout = 60000) => new Promise(r => execFile(helper(), args, { windowsHide: true, timeout, maxBuffer: 4e6 }, (e, out) => { let data = null; try { data = JSON.parse(out); } catch { /* tanpa keterangan */ } r({ code: e ? (typeof e.code === 'number' ? e.code : -1) : 0, data }); }));
+const printTmp = path.join(app.getPath('temp'), 'pinapdf-cetak-' + process.pid), propsOf = name => path.join(printTmp, createHash('sha1').update(String(name)).digest('hex') + '.bin'); app.on('quit', () => { try { fs.rmSync(printTmp, { recursive: true, force: true }); } catch { /* masih dipakai */ } });
+ipcMain.handle('printInfo', async (_e, name) => { if (!helps()) return null; fs.mkdirSync(printTmp, { recursive: true }); const r = await ask(['--print-info', String(name), propsOf(name)]); return r.code === 0 ? r.data : null; });
+ipcMain.handle('printProps', async (_e, name) => { if (!helps()) return null; fs.mkdirSync(printTmp, { recursive: true }); const b = win.getNativeWindowHandle(), r = await ask(['--print-props', String(name), propsOf(name), String(b.length >= 8 ? b.readBigUInt64LE() : b.readUInt32LE())], 30 * 60e3); return r.code === 0 ? r.data : r.code === 2 ? 'batal' : null; });
+const jobs = new Map(); ipcMain.handle('printStart', async () => { fs.mkdirSync(printTmp, { recursive: true }); const dir = await fs.promises.mkdtemp(path.join(printTmp, 'tugas-')), id = randomUUID(); jobs.set(id, { dir, n: 0 }); return id; });
+ipcMain.handle('printSheet', async (_e, id, bytes) => { const j = jobs.get(id); await fs.promises.writeFile(path.join(j.dir, String(j.n++).padStart(5, '0') + '.jpg'), bytes); });
+ipcMain.handle('printStop', async (_e, id) => { const j = jobs.get(id); jobs.delete(id); if (j) await fs.promises.rm(j.dir, { recursive: true, force: true }).catch(() => {}); });
+ipcMain.handle('printGo', async (_e, id, o) => { // { ok, why }
+  const j = jobs.get(id); if (!j || !o.sheets.length || o.sheets.length !== j.n) return { ok: false }; const files = o.sheets.map((_, i) => path.join(j.dir, String(i).padStart(5, '0') + '.jpg')), flat = s => String(s).replace(/[\t\r\n]/g, ' ');
+  try { return await sendJob(j, o, files, flat); } finally { jobs.delete(id); fs.promises.rm(j.dir, { recursive: true, force: true }).catch(() => {}); }
+});
+async function sendJob(j, o, files, flat) {
+  if (helps()) {
+    const saved = propsOf(o.printer), lines = ['printer\t' + flat(o.printer), 'name\t' + flat(o.name), 'copies\t' + Math.max(1, Math.min(999, o.copies | 0)), 'collate\t' + (o.collate ? 1 : 0), 'gray\t' + (o.gray ? 1 : 0), 'duplex\t' + flat(o.duplex), ...(fs.existsSync(saved) ? ['saved\t' + saved] : []), ...(process.env.PINAPDF_PRINT_FILE ? ['file\t' + process.env.PINAPDF_PRINT_FILE] : []), ...o.sheets.map((s, i) => ['sheet', files[i], s.kind | 0, Math.round(s.w), Math.round(s.h), s.land ? 1 : 0, s.auto ? 1 : 0].join('\t'))];
+    const file = path.join(j.dir, 'tugas.txt'); await fs.promises.writeFile(file, lines.join('\r\n')); const r = await ask(['--print', file], 60 * 60e3); return { ok: r.code === 0, why: r.data?.error };
+  }
+  const html = path.join(j.dir, 'cetak.html'), s = o.sheets[0]; await fs.promises.writeFile(html, '<style>@page{margin:0}body{margin:0}img{display:block;width:100vw;height:100vh;object-fit:contain;break-after:page}</style>' + files.map(f => `<img src="${path.basename(f)}">`).join('')); // selain Windows
+  const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } }); try { await w.loadFile(html); return await new Promise(done => w.webContents.print({ silent: true, printBackground: true, margins: { marginType: 'none' }, deviceName: String(o.printer), landscape: !!s.land, color: !o.gray, copies: o.copies, pageSize: { width: Math.round(s.w * 254), height: Math.round(s.h * 254) } }, (ok, why) => done({ ok, why }))); } finally { w.destroy(); }
+}
 ipcMain.on('dirty', (_e, n) => { dirty = n; });
 ipcMain.on('close-now', () => { dirty = 0; win.close(); });
 ipcMain.on('reveal', () => { if (lastSaved) shell.showItemInFolder(lastSaved); });

@@ -27,10 +27,11 @@ jobs:
       - run: helper\build.cmd
         shell: cmd
       - run: npm run dist
-      - name: Uji fitur 1.4 di aplikasi jadi
-        run: node test/office.test.mjs
+      - name: Uji fitur baru di aplikasi jadi
+        run: node test/office.test.mjs && node test/comments.test.mjs
+        shell: bash
         env:
-          ELECTRON: dist\win-unpacked\PinaPDF.exe
+          ELECTRON: dist/win-unpacked/PinaPDF.exe
       - name: Uji installer dan menu klik kanan
         run: .\test\installer.ps1
         shell: powershell
@@ -65,10 +66,11 @@ jobs:
       - run: helper\build-win7.cmd
         shell: cmd
       - run: npm run dist:win7
-      - name: Uji fitur 1.4 di aplikasi jadi
-        run: node test/office.test.mjs
+      - name: Uji fitur baru di aplikasi jadi
+        run: node test/office.test.mjs && node test/comments.test.mjs
+        shell: bash
         env:
-          ELECTRON: dist-win7\win-ia32-unpacked\PinaPDF.exe
+          ELECTRON: dist-win7/win-ia32-unpacked/PinaPDF.exe
       - name: Uji installer dan menu klik kanan
         run: .\test\installer.ps1
         shell: powershell

@@ -1,0 +1,18 @@
+// Tata letak cetak: skala, poster, beberapa halaman per lembar, dan buklet.
+import assert from 'node:assert/strict'; import fs from 'node:fs';
+const { plan, order, leaves } = await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync('renderer/js/print-plan.js')).toString('base64'));
+const A4 = { w: 595, h: 842, m: [12, 12, 12, 12] }, base = { mode: 'scale', scale: 'fit', dir: 'auto', rotate: true, center: true }, page = (n, w = 595, h = 842) => ({ n, w, h, name: 'a' }), near = (a, b) => assert.ok(Math.abs(a - b) < .6, `${a} bukan ${b}`);
+{ const [s] = plan([page(1)], base, A4); assert.equal(s.land, false); near(s.cells[0].w, 571); near(s.cells[0].x, 12); }
+{ const [s] = plan([page(1, 842, 595)], base, A4); assert.equal(s.land, true); assert.equal(s.w, 842); assert.equal(s.cells[0].turn, false); }
+{ const [s] = plan([page(1, 842, 595)], { ...base, dir: 'port' }, A4); assert.equal(s.land, false); assert.equal(s.cells[0].turn, true); near(s.cells[0].h, 842 * 571 / 595); }
+{ const [s] = plan([page(1, 200, 300)], { ...base, scale: 'reduce' }, A4); near(s.cells[0].s, 1); near(s.cells[0].x, 197.5); }
+{ const [s] = plan([page(1, 200, 300)], { ...base, scale: 'none', center: false }, A4); near(s.cells[0].x, 12); near(s.cells[0].w, 200); }
+{ const [s] = plan([page(1)], { ...base, scale: 'custom', percent: 50 }, A4); near(s.cells[0].w, 297.5); }
+{ const A3 = { w: 842, h: 1191, m: [0, 0, 0, 0] }, r = plan([page(1), page(2, 1191, 842)], { ...base, source: true }, A4, it => it.w > 900 ? A3 : null); assert.equal(r[0].w, 595); assert.equal(r[1].w, 1191); assert.equal(r[1].paper, A3); }
+{ // poster: A3 tegak di A4 100%, tumpang tindih 0,2 inci. Tiap bagian halaman harus tercetak
+  const o = { ...base, mode: 'tile', zoom: 100, overlap: .2, cut: true, label: true }, r = plan([page(3, 842, 1191)], o, A4); assert.equal(r.length, 4); assert.match(r[0].labels[0].text, /^a - 3 \(1,1\)$/); let right = 0, down = 0; for (const s of r) { const c = s.cells[0]; right = Math.max(right, s.area.x + s.area.w - c.x); down = Math.max(down, s.area.y + s.area.h - c.y); } assert.ok(right >= 842 && down >= 1191); near(r[0].cells[0].x - r[1].cells[0].x, r[0].area.w - 14.4); assert.equal(plan([page(1, 300, 300)], o, A4).length, 1); }
+{ const o = { ...base, mode: 'multi', cols: 2, rows: 1, gap: 2, order: 'h', border: true }, r = plan([1, 2, 3].map(n => page(n)), o, A4); assert.equal(r.length, 2); assert.equal(r[0].land, true); assert.deepEqual(r[0].cells.map(c => c.it.n), [1, 2]); assert.ok(r[0].cells[0].x < r[0].cells[1].x); assert.equal(r[0].frames.length, 2);
+  const q = k => plan([1, 2, 3, 4].map(n => page(n)), { ...o, cols: 2, rows: 2, order: k }, A4)[0].cells, pos = c => [c[0].x < c[1].x, c[0].y < c[1].y, c[0].x > c[1].x]; assert.deepEqual(pos(q('h')), [true, false, false]); assert.deepEqual(pos(q('hr')), [false, false, true]); assert.deepEqual(pos(q('v')), [false, true, false]); assert.ok(q('vr')[0].x > q('vr')[2].x); }
+{ const o = { ...base, mode: 'booklet', subset: 'both', bind: 'left', gutter: 0 }, n = r => r.map(s => s.cells.map(c => c.it.n)), p = k => Array.from({ length: k }, (_, i) => page(i + 1));
+  assert.deepEqual(n(plan(p(8), o, A4)), [[8, 1], [2, 7], [6, 3], [4, 5]]); assert.deepEqual(n(plan(p(6), o, A4)), [[1], [2], [6, 3], [4, 5]]); assert.deepEqual(n(plan(p(8), { ...o, subset: 'front' }, A4)), [[8, 1], [6, 3]]); assert.deepEqual(n(plan(p(8), { ...o, bind: 'right' }, A4))[0], [1, 8]); assert.deepEqual(n(plan(p(8), { ...o, from: 2, to: 2 }, A4)), [[6, 3], [4, 5]]); assert.equal(leaves(5), 2); }
+assert.deepEqual(order([1, 2, 3, 4, 5].map(n => page(n)), 'odd', true).map(x => x.n), [5, 3, 1]); console.log('Tata letak cetak lulus');

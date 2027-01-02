@@ -1,23 +1,25 @@
 // Alat di halaman: pilih teks, snapshot, pena, stabilo, penghapus, tanda tangan.
 import { tr, $, el, btn, toast, menu, modal, check, pref, stem, uid } from './ui.js';
 import { S, on, editable, setPage, paint, viewOf } from './reader.js';
+import { isMark, touch } from './markup.js';
 import { renderPage, rotation, sigBox, image, toBlob, blobBytes } from './core.js';
-const box = $('pages'), opt = { pen: { c: '#1a1a19', w: 1.5 }, mark: { c: '#ffd400', w: 14 }, erase: { w: 12 }, ...pref.get('tools', {}) };
-const SET = { pen: { c: ['#1a1a19', '#1557d6', '#d7261e', '#0a8a3a'], w: [[.8, tr`Tipis`], [1.5, tr`Sedang`], [3, tr`Tebal`]] }, mark: { c: ['#ffd400', '#5be36a', '#5cc8ff', '#ff8ac4'], w: [[8, tr`Tipis`], [14, tr`Sedang`], [22, tr`Tebal`]] }, erase: { w: [[5, tr`Kecil`], [12, tr`Sedang`], [24, tr`Besar`]] } };
+const box = $('pages'); export const opt = { hl: { c: '#ffd400' }, ul: { c: '#1557d6' }, sq: { c: '#d7261e' }, st: { c: '#d7261e' }, note: { c: '#ffd400' }, pen: { c: '#1a1a19', w: 1.5 }, mark: { c: '#ffd400', w: 14 }, erase: { w: 12 }, ...pref.get('tools', {}) };
+const INK4 = ['#d7261e', '#1557d6', '#0a8a3a', '#1a1a19'], SOFT = ['#ffd400', '#5be36a', '#5cc8ff', '#ff8ac4'], PICK = ['text', 'hl', 'ul', 'sq', 'st'], SET = { hl: { c: SOFT }, ul: { c: INK4 }, sq: { c: INK4 }, st: { c: INK4 }, note: { c: SOFT }, pen: { c: ['#1a1a19', '#1557d6', '#d7261e', '#0a8a3a'], w: [[.8, tr`Tipis`], [1.5, tr`Sedang`], [3, tr`Tebal`]] }, mark: { c: ['#ffd400', '#5be36a', '#5cc8ff', '#ff8ac4'], w: [[8, tr`Tipis`], [14, tr`Sedang`], [22, tr`Tebal`]] }, erase: { w: [[5, tr`Kecil`], [12, tr`Sedang`], [24, tr`Besar`]] } };
 const NAMES = { '#1a1a19': tr`Hitam`, '#1557d6': tr`Biru`, '#d7261e': tr`Merah`, '#0a8a3a': tr`Hijau`, '#ffd400': tr`Kuning`, '#5be36a': tr`Hijau`, '#5cc8ff': tr`Biru`, '#ff8ac4': tr`Merah muda` };
-export let tool = 'text', sig = null; export const extra = { active: t => tool === t };
+export let tool = 'text', sig = null; export const extra = { active: t => tool === t, tools: {}, strips: {}, menu: null };
 export const snap = { note: null }; // note: fungsi dari notes.js
 window.pinapdf.load('signature').then(async s => { if (s) { await image(s); sig = s; strip(); } });
 
-export function setTool(t) { if (t !== 'text' && t !== 'snap' && !editable()) return; if (tool === 'edit' && t !== 'edit') extra.edit.leave(); tool = t; box.dataset.tool = t; for (const b of document.querySelectorAll('[data-tool]')) if (b !== box) b.setAttribute('aria-pressed', b.dataset.tool === t); strip(); }
+export function setTool(t) { if (t !== 'text' && t !== 'snap' && !editable()) return; if (tool === 'edit' && t !== 'edit') extra.edit.leave(); tool = t; box.dataset.tool = t; box.toggleAttribute('data-pick', PICK.includes(t)); for (const b of document.querySelectorAll('[data-tool]')) if (b !== box) b.setAttribute('aria-pressed', b.dataset.tool === t); strip(); }
 for (const b of document.querySelectorAll('button[data-tool]')) b.onclick = () => setTool(tool === b.dataset.tool ? 'text' : b.dataset.tool);
 on.show.push(d => { if (!d || tool !== 'text') setTool('text'); });
 export function strip() { // baris pilihan warna dan ukuran
-  const s = $('strip'), o = SET[tool]; s.hidden = !o && tool !== 'sign' && tool !== 'snap' && tool !== 'edit'; s.replaceChildren(); if (s.hidden) return; if (tool === 'edit') return extra.edit.strip(s);
+  const s = $('strip'), o = SET[tool]; s.hidden = !o && tool !== 'sign' && tool !== 'snap' && tool !== 'edit' && !extra.strips[tool]; s.replaceChildren(); if (s.hidden) return; if (tool === 'edit') return extra.edit.strip(s); if (extra.strips[tool]) return extra.strips[tool](s);
   const put = (k, v) => { opt[tool] = { ...opt[tool], [k]: v }; pref.set('tools', opt); strip(); };
   for (const c of o?.c || []) { const b = btn(null, () => put('c', c), 'sw'); b.style.setProperty('--c', c); b.title = NAMES[c]; b.setAttribute('aria-label', NAMES[c]); b.setAttribute('aria-pressed', opt[tool].c === c); s.append(b); }
   for (const [w, t] of o?.w || []) { const b = btn(t, () => put('w', w)); b.setAttribute('aria-pressed', opt[tool].w === w); s.append(b); }
-  if (tool === 'erase') s.append(el('span', 'tip', tr`Menghapus coretan pena dan stabilo yang disentuh.`));
+  if (tool === 'erase') s.append(el('span', 'tip', tr`Menghapus coretan, sorotan, dan garis yang disentuh.`));
+  if (PICK.includes(tool) && tool !== 'text') s.append(el('span', 'tip', tr`Blok teks di halaman untuk menandainya.`)); if (tool === 'note') s.append(el('span', 'tip', tr`Klik di halaman untuk menempel catatan.`));
   if (tool === 'snap') s.append(el('span', 'tip', tr`Seret kotak di halaman untuk mengambil gambarnya.`));
   if (tool === 'sign') {
     if (sig) { const im = el('img'); im.src = sig; im.alt = tr`Tanda tangan tersimpan`; s.append(im); }
@@ -43,17 +45,14 @@ const inv = (v, x, y) => v.convertToPdfPoint(x, y);
 function hitSig(P, x, y) { // x, y koordinat PDF
   return P.ann.findLastIndex(a => { if (a.t !== 'sig') return false; const r = -a.ang * Math.PI / 180, dx = x - a.x, dy = y - a.y, u = dx * Math.cos(r) - dy * Math.sin(r), w = dx * Math.sin(r) + dy * Math.cos(r); return u >= 0 && u <= a.w && w >= 0 && w <= a.h; });
 }
-export function touches(a, x, y, r) {
-  if (a.t !== 'ink') return false; const p = a.pts, lim = (r + a.w / 2) ** 2;
-  for (let k = 0; k < p.length; k += 2) { const ax = p[k], ay = p[k + 1], bx = p[k + 2] ?? ax, by = p[k + 3] ?? ay, l = (bx - ax) ** 2 + (by - ay) ** 2, t = l ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)) : 0; if ((ax + t * (bx - ax) - x) ** 2 + (ay + t * (by - ay) - y) ** 2 <= lim) return true; } return false;
-}
+export const touches = (a, x, y, r) => isMark(a) && a.t !== 'note' && a.t !== 'stamp' && touch(a, x, y, r);
 box.addEventListener('pointerdown', e => {
-  const pg = e.target.closest('.page'), d = S.cur; if (!pg || !pg.drawn || e.button || tool === 'text' || e.target.closest('.ted')) return; e.preventDefault();
+  const pg = e.target.closest('.page'), d = S.cur; if (!pg || !pg.drawn || e.button || PICK.includes(tool) || e.target.closest('.ted')) return; e.preventDefault();
   const i = +pg.dataset.i, P = d.pages[i], v = viewOf(pg), r0 = pg.getBoundingClientRect(), at = ev => { const r = pg.getBoundingClientRect(); return [Math.max(0, Math.min(r.width, ev.clientX - r.left)), Math.max(0, Math.min(r.height, ev.clientY - r.top))]; }, [sx, sy] = at(e), [px, py] = inv(v, sx, sy);
-  if (tool === 'edit') return extra.edit.down(e, pg, i, v, at);
+  if (tool === 'edit') return extra.edit.down(e, pg, i, v, at); if (extra.tools[tool]) return extra.tools[tool](e, pg, i, v, at);
   let move, up; const put = ann => { if (d === S.cur && d.pages[i] === P) setPage(d, i, { ann }); };
   if (tool === 'pen' || tool === 'mark') {
-    const a = { id: uid(), t: 'ink', c: opt[tool].c, w: opt[tool].w, a: tool === 'mark' ? .4 : 1, pts: [px, py, px, py] };
+    const a = { id: uid(), when: Date.now(), who: pref.get('author', ''), t: 'ink', c: opt[tool].c, w: opt[tool].w, a: tool === 'mark' ? .4 : 1, pts: [px, py, px, py] };
     move = ev => { for (const q of ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev]) a.pts.push(...inv(v, ...at(q))); paint(pg, [...P.ann, a]); }; paint(pg, [...P.ann, a]); up = () => put([...P.ann, a]);
   } else if (tool === 'erase') {
     let left = P.ann; const rub = (x, y) => { const [X, Y] = inv(v, x, y), n = left.filter(a => !touches(a, X, Y, opt.erase.w / 2)); if (n.length !== left.length) { left = n; paint(pg, left); } }; rub(sx, sy); move = ev => rub(...at(ev)); up = () => { if (left !== P.ann) put(left); };
@@ -71,8 +70,8 @@ box.addEventListener('pointerdown', e => {
       const shot = async () => { if (!c) { const full = await renderPage(P, 300 / 72), k = full.width / v.width; c = el('canvas'); c.width = Math.round(q[2] * k); c.height = Math.round(q[3] * k); c.getContext('2d').drawImage(full, -q[0] * k, -q[1] * k); full.width = 0; } return c; };
       const png = async () => blobBytes(await toBlob(await shot())), rect = [...inv(v, q[0], q[1]), ...inv(v, q[0] + q[2], q[1] + q[3])];
       const acts = { copy: async () => { await window.pinapdf.copyImage(await png()); toast(tr`Gambar disalin.`); }, save: async () => { const r = await window.pinapdf.saveAs(tr`${stem(d.name)} - hal ${i + 1}.png`, await png(), d.path); if (r) toast(tr`${r.name} tersimpan.`); } };
-      last?.remove(); last = b; lastCopy = acts.copy;
-      menu(ev.clientX, ev.clientY, [[tr`Salin gambar`, acts.copy], [tr`Simpan sebagai PNG`, acts.save], [tr`Tambah ke catatan`, async () => snap.note({ type: 'img', img: (await shot()).toDataURL('image/png'), w: q[2] / v.scale, h: q[3] / v.scale, rects: [rect], page: i + 1 })]]);
+      last?.remove(); last = b; lastCopy = acts.copy; const crop = { i, rect: q.map(n => n / v.scale) };
+      menu(ev.clientX, ev.clientY, [[tr`Salin gambar`, acts.copy], [tr`Simpan sebagai PNG`, acts.save], [tr`Cetak potongan ini`, () => extra.print({ crop })], [tr`Tambah ke catatan`, async () => snap.note({ type: 'img', img: (await shot()).toDataURL('image/png'), w: q[2] / v.scale, h: q[3] / v.scale, rects: [rect], page: i + 1 })]]);
     };
   }
   if (move) dragOn(e, pg, move, up);
@@ -83,9 +82,10 @@ export function dragOn(e, pg, move, up) {
 }
 let last = null, lastCopy = null; export const clearSnap = () => { last?.remove(); last = lastCopy = null; }; export const copySnap = () => lastCopy && last?.isConnected ? (lastCopy(), true) : false;
 box.addEventListener('pointerdown', clearSnap, true);
-box.addEventListener('mousedown', e => { if (tool !== 'text' && !e.target.closest('.ted') && e.target.closest('.page')) e.preventDefault(); }); // fokus jangan direbut dari kotak ketik
+box.addEventListener('mousedown', e => { if (!PICK.includes(tool) && !e.target.closest('.ted') && e.target.closest('.page')) e.preventDefault(); }); // fokus jangan direbut dari kotak ketik
 box.addEventListener('contextmenu', e => {
   const pg = e.target.closest('.page'); if (!pg?.drawn) return; const d = S.cur, i = +pg.dataset.i, P = d.pages[i], v = viewOf(pg), r = pg.getBoundingClientRect(), h = hitSig(P, ...inv(v, e.clientX - r.left, e.clientY - r.top)); e.preventDefault();
   if (h >= 0) { const a = P.ann[h], size = k => () => { const [x, y] = sigBox(a)[3], t = { ...a, w: a.w * k, h: a.h * k }, n = sigBox(t)[3]; setPage(d, i, { ann: P.ann.with(h, { ...t, x: t.x + x - n[0], y: t.y + y - n[1] }) }); }; return menu(e.clientX, e.clientY, [[tr`Perkecil 25%`, size(.75)], [tr`Perbesar 25%`, size(1.25)], [tr`Perbesar 2 kali`, size(2)], null, [tr`Hapus tanda tangan`, () => setPage(d, i, { ann: P.ann.toSpliced(h, 1) })]]); }
-  const t = String(getSelection()); if (t.trim()) menu(e.clientX, e.clientY, [[tr`Salin teks`, () => document.execCommand('copy')], [tr`Tambah ke catatan`, () => snap.text()]]);
+  const mk = extra.menu?.(pg, e); if (mk) return menu(e.clientX, e.clientY, mk);
+  const t = String(getSelection()); if (t.trim()) menu(e.clientX, e.clientY, [[tr`Salin teks`, () => document.execCommand('copy')], [tr`Sorot`, () => extra.mark('hl')], [tr`Garis bawah`, () => extra.mark('ul')], [tr`Coret`, () => extra.mark('st')], null, [tr`Tambah ke catatan`, () => snap.text()]]);
 });

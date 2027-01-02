@@ -1,6 +1,7 @@
 // Pembaca: tab dokumen, tampilan halaman, zoom, cari, urungkan, dan simpan.
 import { tr, $, el, icon, iconBtn, btn, toast, modal, pref, stem } from './ui.js';
-import { pdfjs, openSource, pagesOf, proxy, rotation, viewport, renderPage, drawAnn, image, pageText, build, report } from './core.js';
+import { isSoft } from './markup.js';
+import { pdfjs, openSource, pagesOf, proxy, rotation, viewport, renderPage, drawAnn, image, pageText, paintPage, build, report } from './core.js';
 export const S = { docs: [], cur: null };
 export const on = { show: [], paint: [], pages: [], flush: [] }; // pengait untuk modul lain
 const PX = 96 / 72, box = $('pages'); let run = 0, seen = null;
@@ -108,9 +109,11 @@ export async function save(d = S.cur, as) {
 }
 
 // ---------- Tampilan halaman ----------
+export const spread = { v: pref.get('spread', 1) }; // 1 = satu halaman, 2 = berdampingan, 3 = berdampingan dengan sampul sendiri
+const mate = (d, i) => { if (spread.v < 2) return -1; const k = spread.v === 3 ? 1 : 0, j = (i - k) % 2 === 0 && i >= k ? i + 1 : i - 1; return spread.v === 3 && !i || j < 0 || j >= d.pages.length ? -1 : j; }, GAP = 10;
 function scaleOf(d) {
   if (typeof d.zoom === 'number') return d.zoom;
-  const st = getComputedStyle(box), w = box.clientWidth - parseFloat(st.paddingLeft) * 2, h = box.clientHeight - parseFloat(st.paddingTop) * 2, v = viewport(d.pages[d.page - 1], PX);
+  const st = getComputedStyle(box), w = box.clientWidth - parseFloat(st.paddingLeft) * 2 - (spread.v > 1 ? GAP + 2 : 0), h = box.clientHeight - parseFloat(st.paddingTop) * 2, v0 = viewport(d.pages[d.page - 1], PX), m = mate(d, d.page - 1), v1 = m >= 0 ? viewport(d.pages[m], PX) : null, v = { width: spread.v > 1 ? v0.width + (v1?.width ?? v0.width) : v0.width, height: Math.max(v0.height, v1?.height || 0) };
   return Math.min(4, Math.max(.1, d.zoom === 'page' ? Math.min(w / v.width, h / v.height) : w / v.width));
 }
 function drawZoom(d) {
@@ -118,11 +121,11 @@ function drawZoom(d) {
   if (typeof d.zoom === 'number' && !o.some(x => x[0] === d.zoom)) o.push([d.zoom, Math.round(d.zoom * 100) + '%']);
   $('zoom').replaceChildren(...o.map(([v, t]) => new Option(t, v, false, v === d.zoom)));
 }
-let moved = -1e3; box.addEventListener('scroll', () => { if (performance.now() - laid > 300) moved = performance.now(); }, { passive: true }); let laid = 0; // saat digulir cepat, halaman yang hanya lewat tidak digambar
+let want = 0; let moved = -1e3; box.addEventListener('scroll', () => { if (performance.now() - laid > 300) moved = performance.now(); }, { passive: true }); let laid = 0; // saat digulir cepat, halaman yang hanya lewat tidak digambar
 export function layout() {
   on.flush.forEach(f => f()); const d = S.cur, id = ++run; if (!d || !box.clientWidth) return; d.scale = scaleOf(d); drawZoom(d); seen?.disconnect();
   const keep = d.page, part = d.top, left = box.doc === d && box.scrollWidth > box.clientWidth ? (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth : .5;
-  const list = d.pages.map((P, i) => { const v = viewport(P, PX * d.scale), e = el('div', 'page'); e.style.cssText = `width:${Math.floor(v.width)}px;height:${Math.floor(v.height)}px;--scale-factor:${PX * d.scale}`; e.dataset.i = i; return e; });
+  const list = d.pages.map((P, i) => { const v = viewport(P, PX * d.scale), e = el('div', 'page'); e.style.cssText = `width:${Math.floor(v.width)}px;height:${Math.floor(v.height)}px;--scale-factor:${PX * d.scale}`; e.dataset.i = i; if (spread.v > 1) e.style.gridColumn = (spread.v === 3 ? i % 2 ? 1 : 2 : i % 2 + 1); return e; }); box.dataset.spread = spread.v;
   for (const e of box.children) clear(e); box.replaceChildren(...list); box.doc = d; laid = performance.now();
   const e = list[keep - 1]; box.scrollTop = e.offsetTop - 12 + part * e.offsetHeight; box.scrollLeft = left * box.scrollWidth - box.clientWidth / 2;
   seen = new IntersectionObserver(es => { for (const x of es) if (!x.isIntersecting) clear(x.target); else if (performance.now() - moved > 150) drawPage(d, x.target, id); else if (!x.target.wait) x.target.wait = setTimeout(() => { x.target.wait = 0; drawPage(d, x.target, id); }, 60); }, { root: box, rootMargin: '600px 3000px' });
@@ -132,10 +135,10 @@ function clear(e) { clearTimeout(e.wait); e.wait = 0; for (const c of e.querySel
 export const viewOf = e => viewport(S.cur.pages[e.dataset.i], PX * S.cur.scale);
 async function drawPage(d, e, id) {
   if (e.drawn || id !== run) return; e.drawn = true; const P = d.pages[e.dataset.i], v = viewport(P, PX * d.scale), dpr = Math.min(Math.max(1, devicePixelRatio || 1), 2, Math.sqrt(16e6 / (v.width * v.height)));
-  const c = el('canvas'), marks = el('div', 'marks'), ov = el('canvas', 'ov'), layer = el('div', 'textLayer'); e.dpr = dpr;
-  for (const x of [c, ov]) { x.width = Math.floor(v.width * dpr); x.height = Math.floor(v.height * dpr); } e.append(c, marks, ov, layer); paint(e);
+  const c = el('canvas'), marks = el('div', 'marks'), hl = el('canvas', 'ov hl'), ov = el('canvas', 'ov top1'), layer = el('div', 'textLayer'); e.dpr = dpr;
+  for (const x of [c, hl, ov]) { x.width = Math.floor(v.width * dpr); x.height = Math.floor(v.height * dpr); } e.append(c, hl, marks, ov, layer); paint(e);
   try {
-    e.task = proxy(P).render({ canvasContext: c.getContext('2d'), viewport: v, transform: [dpr, 0, 0, dpr, 0, 0] }); await e.task.promise;
+    e.task = paintPage(P, { canvasContext: c.getContext('2d'), viewport: v, transform: [dpr, 0, 0, dpr, 0, 0] }); await e.task.promise;
     let t; if (P.ocr) t = ocrLayer(P, v, layer); else { t = new pdfjs.TextLayer({ textContentSource: await proxy(P).getTextContent(), container: layer, viewport: v }); await t.render(); }
     if (id !== run || !layer.isConnected) return; e.layer = t; paintHits(e);
   } catch (x) { if (x?.name !== 'RenderingCancelledException') console.warn(x); }
@@ -149,13 +152,13 @@ function ocrLayer(P, v, layer) { // kata hasil OCR sebagai teks transparan yang 
   return { textDivs: divs, textContentItemsStr: strs };
 }
 export async function paint(e, live) { // coretan, sorotan catatan, pita penanda
-  if (!e.drawn) return; const P = S.cur.pages[e.dataset.i], ov = e.querySelector('.ov'), ann = live || P.ann; if (!ov) return;
+  if (!e.drawn) return; const P = S.cur.pages[e.dataset.i], ov = e.querySelector('.top1'), hl = e.querySelector('.hl'), ann = live || P.ann; if (!ov) return;
   for (const a of ann) if (a.img) await image(a.img);
-  const g = ov.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ov.width, ov.height); g.scale(e.dpr, e.dpr); drawAnn(g, ann, viewOf(e));
+  for (const [c, soft] of [[hl, true], [ov, false]]) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.scale(e.dpr, e.dpr); drawAnn(g, ann.filter(a => isSoft(a) === soft), viewOf(e)); } // sorotan di lapisan yang dikalikan dengan halaman, jadi teksnya tetap gelap
   if (live) return; const m = e.querySelector('.marks'); m.replaceChildren(); if (S.cur.mark === +e.dataset.i + 1) m.append(el('i', 'ribbon')); on.paint.forEach(f => f(S.cur, P, +e.dataset.i, m, viewOf(e)));
 }
 export const repaint = () => { for (const e of box.children) if (e.drawn) paint(e); };
-export function goTo(n) { const d = S.cur; if (!d) return; n = Math.min(d.pages.length, Math.max(1, n)); const e = box.children[n - 1]; if (!e) return; box.scrollTop = e.offsetTop - 12; d.page = n; d.top = 0; pageInfo(); }
+export function goTo(n) { const d = S.cur; if (!d) return; n = Math.min(d.pages.length, Math.max(1, n)); const e = box.children[n - 1]; if (!e) return; box.scrollTop = e.offsetTop - 12; d.page = want = n; d.top = 0; pageInfo(); }
 function pageInfo() {
   const d = S.cur; if (document.activeElement !== $('pg')) $('pg').value = d.page; $('pn').textContent = '/ ' + d.pages.length;
   $('bPrev').disabled = d.page <= 1; $('bNext').disabled = d.page >= d.pages.length; $('bMark').setAttribute('aria-pressed', d.mark === d.page);
@@ -165,8 +168,8 @@ function pageInfo() {
 export { pageInfo };
 box.addEventListener('scroll', () => {
   const d = S.cur; if (!d || !box.clientHeight || !box.children[0]?.classList.contains('page') || box.children.length !== d.pages.length) return;
-  const mid = box.scrollTop + box.clientHeight * .35; let lo = 0, hi = box.children.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; box.children[m].offsetTop <= mid ? lo = m : hi = m - 1; }
-  const end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2 && box.scrollTop > 0; d.page = (end ? box.children.length - 1 : lo) + 1; const e = box.children[d.page - 1]; d.top = (box.scrollTop + 12 - e.offsetTop) / e.offsetHeight; pageInfo();
+  const mid = box.scrollTop + box.clientHeight * .35; let lo = 0, hi = box.children.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; box.children[m].offsetTop <= mid ? lo = m : hi = m - 1; } if (lo && mate(d, lo) === lo - 1) lo--;
+  const end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2 && box.scrollTop > 0; d.page = (end ? box.children.length - 1 : lo) + 1; if (spread.v > 1 && want > 0 && mate(d, d.page - 1) === want - 1) d.page = want; const e = box.children[d.page - 1]; d.top = (box.scrollTop + 12 - e.offsetTop) / e.offsetHeight; pageInfo();
 });
 export function setZoom(z) { const d = S.cur; if (!d) return; d.zoom = z; pref.set('zoom', z); layout(); }
 export const zoomBy = f => { if (S.cur) setZoom(Math.min(4, Math.max(.25, Math.round(S.cur.scale * f * 100) / 100))); };
