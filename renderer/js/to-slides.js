@@ -16,7 +16,10 @@ async function canvasOf(P, cut, k) { // halaman tanpa teks dan tanpa gambar ke-n
   const pdf = await loadPdf(await d.save()), p = await pdf.getPage(1), v = p.getViewport({ scale: k, rotation: rotation(P) }), c = el('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height); const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await p.render({ canvasContext: g, viewport: v }).promise; pdf.destroy(); return g;
 }
 const load = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-async function pictures(P, k, orig) { // gambar yang bila dipasang sendiri tetap tampak sama dengan aslinya; yang terpotong atau tertutup bentuk lain tetap di latar
+async function pictures(P, k, orig) { // PDF yang susunannya rusak: seluruh halaman menjadi latar, teksnya ditutup lalu ditulis ulang
+  try { return await split(P, k, orig); } catch (x) { console.warn(x); const g = orig.canvas.cloneNode().getContext('2d', { willReadFrequently: true }); g.drawImage(orig.canvas, 0, 0); return { list: [], bg: g }; }
+}
+async function split(P, k, orig) { // gambar yang bila dipasang sendiri tetap tampak sama dengan aslinya; yang terpotong atau tertutup bentuk lain tetap di latar
   const list = []; let all; try { all = await imagesOf(P); } catch { return { list, bg: await canvasOf(P, [], k) }; } const v = viewport(P, 1), rot = rotation(P); if (!all.length) return { list, bg: await canvasOf(P, [], k) };
   const bare = await canvasOf(P, all.map(a => a.n), k), test = bare.canvas.cloneNode().getContext('2d', { willReadFrequently: true }); test.drawImage(bare.canvas, 0, 0);
   for (const a of all) try {

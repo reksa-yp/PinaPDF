@@ -1,6 +1,6 @@
 // Ekspor PDF menjadi gambar JPG atau PNG, Word, Excel, dan PowerPoint.
 import { tr, $, el, toast, modal, menu, field, select, check, ranges, progress, stem } from './ui.js';
-import { S, on, editable, bytesOf } from './reader.js';
+import { S, on, editable, isLocked, bytesOf, openAny } from './reader.js';
 import { renderPage, toBlob, blobBytes, openSource, pagesOf } from './core.js';
 export async function pagePicker() { const r = el('input'); r.placeholder = tr`Semua`; r.title = tr`Contoh: 1-3, 5`; if (S.cur.sel.size) r.value = S.cur.pages.flatMap((P, i) => S.cur.sel.has(P.id) ? [i + 1] : []).join(', '); return r; }
 const rangeOk = (r, d, bad) => { const l = ranges(r.value, d.pages.length); bad.hidden = !!l; bad.textContent = l ? '' : tr`Isi antara 1 dan ${d.pages.length}, contoh 1-3, 5`; return l; };
@@ -21,6 +21,14 @@ async function office(kind) {
     const src = await openSource(await bytesOf(d)), all = pagesOf(src), L = await import('./layout.js'), slides = ppt && await import('./to-slides.js'), pages = []; for (const [k, i] of list.entries()) { if (pr.cancelled) return; pr.set(k / list.length, tr`Membaca halaman ${k + 1} dari ${list.length}`); pages.push(ppt ? await slides.prepare(all[i]) : await L.read(all[i], word)); } const empty = pages.filter(p => !p.hasText).length;
     const bytes = ppt ? await slides.write(pages) : word ? await (await import('./to-word.js')).write(pages) : await (await import('./to-excel.js')).write(pages, one.input.checked); src.pdf.destroy(); pr.done(); if (empty === pages.length && !word && !ppt) return toast(tr`Halaman ini tidak punya teks. Kalau hasil scan, jalankan OCR dulu.`, 'OCR', () => $('bOcr').click());
     const r = await window.pinapdf.saveAs(stem(d.name) + '.' + kind, bytes, d.path); if (r) toast(empty ? tr`${r.name} tersimpan. ${empty} halaman tanpa teks; jalankan OCR dulu kalau hasil scan.` : tr`${r.name} tersimpan.`, tr`Buka folder`, () => window.pinapdf.reveal());
-  } catch (x) { console.warn(x); toast(tr`PDF ini gagal diubah.`); } finally { pr.done(); }
+  } catch (x) { console.warn(x); toast(tr`PDF ini gagal diubah.`, tr`Lihat sebabnya`, () => modal(tr`PDF ini gagal diubah.`, [`${d.name}: ${x?.message || x}`, tr`Salin tulisan ini ke Bantuan, Kirim saran, supaya bisa diperbaiki.`], [[tr`Tutup`, 1, 'main']])); } finally { pr.done(); }
 }
-$('bExport').onclick = () => { on.flush.forEach(f => f()); const r = $('bExport').getBoundingClientRect(); menu(r.left, r.bottom + 4, [['Word (.docx)', () => office('docx')], ['Excel (.xlsx)', () => office('xlsx')], ['PowerPoint (.pptx)', () => office('pptx')], null, [tr`Gambar (JPG atau PNG)`, images]]); };
+// Tanpa PDF yang terbuka: pilih bentuknya dulu, lalu filenya
+function start(job) {
+  const d = S.cur; if (d && !isLocked(d)) return job(); if (d) return toast(tr`PDF ini dikunci. Buka kuncinya dulu, lalu ulangi.`, tr`Buka kunci`, () => $('bLock').click());
+  $('fExport').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (await openAny(f.name, new Uint8Array(await f.arrayBuffer()), await window.pinapdf.grant(f))) start(job); }; $('fExport').click();
+}
+$('bExport').onclick = () => {
+  on.flush.forEach(f => f()); const from = $('bExport').offsetWidth ? $('bExport') : document.activeElement, r = from.getBoundingClientRect(), go = job => () => start(job);
+  menu(r.left, r.bottom + 4, [['Word (.docx)', go(() => office('docx'))], ['Excel (.xlsx)', go(() => office('xlsx'))], ['PowerPoint (.pptx)', go(() => office('pptx'))], null, [tr`Gambar (JPG atau PNG)`, go(images)]]);
+};
