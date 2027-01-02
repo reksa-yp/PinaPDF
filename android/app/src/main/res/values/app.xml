@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="biru">#102f5e</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/biru</item><item name="android:statusBarColor">@color/biru</item><item name="android:navigationBarColor">@color/biru</item></style>
+    <string name="webview_lama">PinaPDF butuh Android System WebView yang lebih baru. Perbarui dulu lewat Play Store, lalu buka PinaPDF lagi.</string><string name="perbarui">Perbarui</string><string name="kamera">Ambil foto atau pilih gambar</string><string name="bagikan">Bagikan</string>
+</resources>

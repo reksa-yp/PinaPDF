@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' version '8.13.0' }
+def versi = new groovy.json.JsonSlurper().parse(file('../../mobile/versi.json'))   // naikkan versi dan kode setiap rilis
+def kunci = System.getenv('PINAPDF_KEYSTORE')   // jalur berkas .jks; hanya ada saat rilis
+android {
+    namespace 'id.asker.pinapdf'
+    compileSdk 36
+    defaultConfig { applicationId 'id.asker.pinapdf'; minSdk 26; targetSdk 36; versionCode versi.kode; versionName versi.versi }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'toko'
+    productFlavors {
+        github { dimension 'toko'; buildConfigField 'boolean', 'PLAY', 'false' }   // APK di GitHub dan ASKER: ada ajakan Saweria dan cek update
+        play { dimension 'toko'; buildConfigField 'boolean', 'PLAY', 'true' }      // Google Play: tanpa keduanya, sesuai aturan pembayaran Play
+    }
+    signingConfigs { rilis { if (kunci) { storeFile file(kunci); storePassword System.getenv('PINAPDF_SANDI'); keyAlias 'pinapdf'; keyPassword System.getenv('PINAPDF_SANDI') } } }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'aturan.pro'; signingConfig kunci ? signingConfigs.rilis : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress 'bin' }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+dependencies { implementation 'androidx.core:core:1.16.0' }

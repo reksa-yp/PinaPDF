@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webview_lama">PinaPDF needs a newer Android System WebView. Update it in the Play Store, then open PinaPDF again.</string><string name="perbarui">Update</string><string name="kamera">Take a photo or choose images</string><string name="bagikan">Share</string>
+</resources>

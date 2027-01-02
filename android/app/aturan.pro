@@ -1,0 +1,1 @@
+-keepclassmembers class id.asker.pinapdf.MainActivity$Jembatan { @android.webkit.JavascriptInterface <methods>; }
