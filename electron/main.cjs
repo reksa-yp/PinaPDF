@@ -140,9 +140,9 @@ ipcMain.handle('donationCheck', async () => { // true, false, atau null bila ser
   try { const r = await legacy.request(`${DONATION}/cek?kode=${donationCode()}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return null; const ok = (await r.json()).ok === true; if (ok && !settings().donated) fs.writeFileSync(dataFile('settings'), JSON.stringify({ ...settings(), donated: true })); return ok; } catch { return null; }
 });
 ipcMain.handle('copyText', (_e, t) => clipboard.writeText(String(t).slice(0, 200)));
-ipcMain.handle('settings', () => ({ donated: !!settings().donated, updated: process.argv.includes('--updated') }));
+ipcMain.handle('settings', () => ({ donated: !!settings().donated, printerAsked: !!settings().printerAsked, updated: process.argv.includes('--updated') }));
 ipcMain.handle('setting', async (_e, key, value) => {
-  if (key !== 'lang' && (key !== 'donated' || DONATION)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
+  if (key !== 'lang' && key !== 'printerAsked' && (key !== 'donated' || DONATION)) return; const keep = lastSaved; await writeSafe(dataFile('settings'), JSON.stringify({ ...settings(), [key]: value })); lastSaved = keep;
   if (key === 'lang') { lang = value === 'id' ? 'id' : 'en'; if (onWin()) { execFile('reg', ['add', REG, '/v', 'Language', '/d', lang, '/f'], { windowsHide: true }, () => {}); for (const [v, t] of [['Combine', say('Combine dengan PinaPDF', 'Combine with PinaPDF')], ['Compress', say('Kompres dengan PinaPDF', 'Compress with PinaPDF')]]) execFile('reg', ['query', VERB + v], { windowsHide: true }, e => { if (!e) execFile('reg', ['add', VERB + v, '/ve', '/d', t, '/f'], { windowsHide: true }, () => {}); }); } }
 });
 ipcMain.on('reload', () => { ready = false; const o = win; createWindow(); o.destroy(); });
@@ -174,7 +174,10 @@ ipcMain.handle('htmlToPdf', async (_e, html) => { // jendela tersembunyi tanpa s
 const printed = f => path.dirname(f) === path.join(process.env.LOCALAPPDATA || '', 'PinaPDF', 'printed');
 ipcMain.on('printed', (_e, file) => { if (granted.has(file) && printed(file)) fs.promises.rm(file, { force: true }).catch(() => {}); });
 ipcMain.handle('printer', async () => !onWin() || OLD_WINDOWS ? 'no' : await exec('reg', ['query', REG, '/v', 'Printer']) === 0 ? 'on' : 'off');
-ipcMain.handle('printerSet', async (_e, want) => !onWin() || OLD_WINDOWS ? 1 : exec(helper(), want ? ['--printer-on', app.getPath('exe')] : ['--printer-off'], { timeout: 180000 }));
+ipcMain.handle('printerSet', async (_e, want) => { // { code, why }: 0 berhasil, 1 gagal, 2 izin admin ditolak
+  if (!onWin() || OLD_WINDOWS) return { code: 1 }; const code = await exec(helper(), want ? ['--printer-on', app.getPath('exe')] : ['--printer-off'], { timeout: 180000 });
+  let why = ''; if (code === 1) try { why = (await fs.promises.readFile(path.join(process.env.LOCALAPPDATA, 'PinaPDF', 'printer', 'gagal.txt'), 'utf8')).replace(/^\uFEFF/, '').trim().slice(0, 600); } catch { /* tidak ada keterangan */ } return { code, why };
+});
 
 // Update dari GitHub Releases. Diunduh hanya bila pengguna setuju.
 let updater = null, token = null, offered = null;

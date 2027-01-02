@@ -56,12 +56,12 @@ static class Printer
     // Dijalankan dengan hak admin
     public static int Admin(string action, string port)
     {
-        string q = "'" + port.Replace("'", "''") + "'", remove = "Get-Printer -Name PinaPDF -ErrorAction SilentlyContinue | Remove-Printer; ";
+        string q = "'" + port.Replace("'", "''") + "'", log = "'" + Path.Combine(Path.GetDirectoryName(port), "gagal.txt").Replace("'", "''") + "'", remove = "Get-Printer -Name PinaPDF -ErrorAction SilentlyContinue | Remove-Printer; ";
         string script = "$ErrorActionPreference='Stop'; try { " + remove + (action == "on"
             ? "$d='Microsoft Print To PDF'; if (-not (Get-PrinterDriver -Name $d -ErrorAction SilentlyContinue)) { try { Add-PrinterDriver -Name $d } catch { Enable-WindowsOptionalFeature -Online -All -NoRestart -FeatureName Printing-PrintToPDFServices-Features | Out-Null } }; "
               + "if (-not (Get-PrinterPort -Name " + q + " -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name " + q + " }; Add-Printer -Name PinaPDF -DriverName $d -PortName " + q
             : "Start-Sleep -Milliseconds 800; Get-PrinterPort -Name " + q + " -ErrorAction SilentlyContinue | Remove-PrinterPort -ErrorAction SilentlyContinue")
-            + "; exit 0 } catch { exit 1 }";
+            + "; Remove-Item -LiteralPath " + log + " -ErrorAction SilentlyContinue; exit 0 } catch { try { $_.Exception.Message | Out-File -LiteralPath " + log + " -Encoding utf8 } catch { }; exit 1 }";
         using (Process p = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Command \"" + script.Replace("\"", "\\\"") + "\"") { UseShellExecute = false, CreateNoWindow = true }))
         {
             p.WaitForExit();

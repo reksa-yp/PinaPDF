@@ -1,4 +1,5 @@
 - New: start converting a PDF to Word, Excel or PowerPoint straight from the start page
+- New: PinaPDF offers to set up its PDF printer when it opens, and explains why if Windows refuses
 - Fixed: Convert PDF was greyed out when no file was open
 - Fixed: some damaged PDFs could not be converted to PowerPoint
 - Locked PDFs now offer to unlock before converting
